@@ -1,7 +1,7 @@
 // Regenerates the Chrome Web Store images in this folder: `npm run build && node store/make-images.ts`.
 // Screenshots come from the real extension in real DevTools (a visible Chrome window opens), replaying
 // samples/basic.har from a local server that Chrome reaches as app.example.com.
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import type { Entry, Har } from "har-format";
@@ -141,8 +141,13 @@ try {
   await devtools.keyboard.press("Enter");
   await panel.waitFor<boolean>(`!!document.querySelector(".search-match")`, Boolean);
   await panel.evaluate(`document.querySelectorAll(".search-match")[1].click()`);
-  await panel.waitFor<string>(`document.querySelector(".search-match.selected") ? "yes" : ""`, Boolean);
+  // The editor selects the match and scrolls to it a moment after the result is marked selected.
+  const scrolled = `document.querySelector(".pane .cm-scroller")?.scrollTop ?? 0`;
+  await panel.waitFor<number>(scrolled, (top) => top > 0);
+  const top = await panel.evaluate<number>(scrolled);
   await shoot(devtools, "light", "screenshot-5-search");
+  const after = await panel.evaluate<number>(scrolled);
+  if (after !== top) throw new Error(`The editor scrolled from ${top} to ${after} while screenshot 5 was taken`);
   await clickButton(panel, "Close search");
 
   // The README's: EDN next to the raw Transit, with a path, in a window about as wide as GitHub shows it (so the
@@ -261,8 +266,15 @@ async function shoot(
   await devtools.emulateMediaFeatures([{ name: "prefers-color-scheme", value: scheme }]);
   await new Promise((r) => setTimeout(r, 500));
   const scale = zoom / (await devtools.evaluate(() => devicePixelRatio));
-  await devtools.screenshot({
-    path: (typeof file === "string" ? new URL(`${file}.png`, import.meta.url) : file).pathname,
+  // Straight through CDP: the window is already the captured size, and capturing beyond it (Puppeteer's default with
+  // a clip) re-lays out the page, which resets the panel's scroll positions and closes its tooltips mid-capture.
+  // Puppeteer's screenshot() drops the clip's scale when not capturing beyond the viewport.
+  const session = await devtools.createCDPSession();
+  const { data } = await session.send("Page.captureScreenshot", {
+    format: "png",
     clip: { x: 0, y: 0, width, height, scale },
+    captureBeyondViewport: false,
   });
+  await session.detach();
+  writeFileSync(typeof file === "string" ? new URL(`${file}.png`, import.meta.url) : file, Buffer.from(data, "base64"));
 }

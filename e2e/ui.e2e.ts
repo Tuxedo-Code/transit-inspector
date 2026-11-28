@@ -1065,6 +1065,34 @@ describe("search all requests", () => {
     const selection = await ednSelection();
     expect(selection.text).toBe(":row/id");
     expect(selection.from).toBe(selection.doc.lastIndexOf(":row/id"));
+    // Scrolled to the match: it is drawn, inside the editor's visible area.
+    await page.waitForSelector(".pane .cm-selectionBackground");
+    const inView = await page.$eval(".pane .cm-selectionBackground", (match) => {
+      const box = match.getBoundingClientRect();
+      const scroller = match.closest(".cm-scroller")?.getBoundingClientRect();
+      return !!scroller && box.top >= scroller.top && box.bottom <= scroller.bottom;
+    });
+    expect(inView).toBe(true);
+  });
+
+  it("scrolls to a match in the request already open", async () => {
+    await selectRow("large");
+    await page.click("button[aria-label=Search]");
+    await searchAll(":row/id");
+    await page.$eval(".search-results", (element) => {
+      element.scrollTop = element.scrollHeight;
+    });
+    await page.waitForFunction(() =>
+      document.querySelector(".search-match:last-child")?.textContent?.includes("19999"),
+    );
+    await page.click(".search-match:last-child");
+    await page.waitForFunction(() => document.querySelector(".pane .cm-selectionBackground"));
+    const inView = await page.$eval(".pane .cm-selectionBackground", (match) => {
+      const box = match.getBoundingClientRect();
+      const scroller = match.closest(".cm-scroller")?.getBoundingClientRect();
+      return !!scroller && box.top >= scroller.top && box.bottom <= scroller.bottom;
+    });
+    expect(inView).toBe(true);
   });
 
   it("resizes by dragging its border", async () => {
