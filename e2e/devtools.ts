@@ -33,17 +33,56 @@ export async function launchWithExtension(
     args: ["--window-size=1600,1000", ...(options.args ?? [])],
     ...(process.env.E2E_BROWSER ? { executablePath: process.env.E2E_BROWSER } : {}),
   });
-  // Not `enableExtensions: [DIST]`: Puppeteer 25 doesn't await that install (`Promise.all([paths.map(...)])`),
-  // so on slow machines DevTools could open before the extension existed and never show the Transit tab.
-  await browser.installExtension(DIST);
   const close = async () => {
     await browser.close();
     rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   };
+  try {
+    // Not `enableExtensions: [DIST]`: Puppeteer 25 doesn't await that install (`Promise.all([paths.map(...)])`),
+    // so on slow machines DevTools could open before the extension existed and never show the Transit tab.
+    await step("Installing the extension", 15_000, browser.installExtension(DIST));
+  } catch (error) {
+    await close();
+    throw error;
+  }
   return { browser, close };
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** Every setup step together stays under this, so a stuck one fails with its own error, not a bare hook timeout. */
+export const SETUP_TIMEOUT_MS = 180_000;
+
+/**
+ * Awaits one setup step, failing with its name if it takes longer than `ms`. Puppeteer calls such as
+ * `openDevTools` have no timeout of their own, so a browser that stops responding would otherwise hang the run
+ * until the test runner gives up, without saying which step got stuck (seen on CI, in Edge under Xvfb).
+ * When `screenshotOf` is given, a timeout also saves a screenshot of it.
+ */
+async function step<T>(name: string, ms: number, promise: Promise<T>, screenshotOf?: Page): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<"timeout">((resolve) => {
+    timer = setTimeout(() => resolve("timeout"), ms);
+  });
+  try {
+    const result = await Promise.race([promise.then((value) => ({ value })), timeout]);
+    if (result !== "timeout") return result.value;
+  } finally {
+    clearTimeout(timer);
+  }
+  const screenshot = screenshotOf ? ` Screenshot: ${await saveScreenshot(screenshotOf, "setup-timeout.png")}` : "";
+  throw new Error(`${name} timed out after ${ms}ms.${screenshot}`);
+}
+
+/** Saves a screenshot to e2e/screenshots/ for a failure message. Gives up after a few seconds: a stuck window may render no frames. */
+async function saveScreenshot(page: Page, file: string): Promise<string> {
+  mkdirSync(SCREENSHOTS, { recursive: true });
+  const taken = page.screenshot({ path: join(SCREENSHOTS, file) }).then(
+    () => `e2e/screenshots/${file}`,
+    (error: Error) => `none (${error.message})`,
+  );
+  return step("Screenshot", 5_000, taken).catch(() => "none (timed out)");
+}
 
 /**
  * Opens DevTools on the browser's one tab and switches it to the Transit tab. Call once per launch: DevTools must
@@ -56,12 +95,13 @@ export async function openPageWithTransitPanel(
   url: string,
 ): Promise<{ page: Page; devtools: Page; panel: Panel }> {
   const page = (await browser.pages())[0] ?? (await browser.newPage());
-  const devtools = await page.openDevTools();
+  const devtools = await step("Opening DevTools", 15_000, page.openDevTools(), page);
   await waitForTransitTab(browser, devtools, false);
-  await page.goto(url);
+  await step(`Loading ${url}`, 15_000, page.goto(url), devtools);
   await waitForTransitTab(browser, devtools, true);
   const target = await browser.waitForTarget((t) => t.url().endsWith("/panel.html"), { timeout: 10_000 });
-  return { page, devtools, panel: await Panel.create(await target.createCDPSession()) };
+  const session = await step("Attaching to the Transit panel", 10_000, target.createCDPSession(), devtools);
+  return { page, devtools, panel: await step("Starting the panel's CSP log", 10_000, Panel.create(session), devtools) };
 }
 
 /** Cmd on macOS, Ctrl elsewhere: the modifier of DevTools' and CodeMirror's shortcuts. */
@@ -115,23 +155,33 @@ export async function devtoolsUi(
 }
 
 async function waitForTransitTab(browser: Browser, devtools: Page, click: boolean): Promise<void> {
-  for (let attempt = 0; attempt < 80; attempt++) {
-    if (await findTransitTab(devtools, click)) return;
+  // A deadline rather than a number of attempts: when DevTools is slow to answer, each attempt takes longer.
+  const deadline = Date.now() + 20_000;
+  while (Date.now() < deadline) {
+    const found = await step("Looking for the Transit tab", 5_000, findTransitTab(devtools, click)).catch(() => false);
+    if (found) return;
     await sleep(250);
   }
   // Say why, so a flaky failure on CI can be diagnosed from its log and screenshot alone.
-  mkdirSync(SCREENSHOTS, { recursive: true });
-  await devtools.screenshot({ path: join(SCREENSHOTS, "devtools-without-transit-tab.png") }).catch(() => {});
-  const tabs = await devtools.$$eval(deep('[role="tab"]'), (els) => els.map((el) => el.textContent?.trim() ?? ""));
-  const state = await devtools.evaluate(() => ({ width: innerWidth, readyState: document.readyState }));
+  const screenshot = await saveScreenshot(devtools, "devtools-without-transit-tab.png");
+  const ui = await step(
+    "Reading the DevTools UI",
+    5_000,
+    Promise.all([
+      devtools.$$eval(deep('[role="tab"]'), (els) => els.map((el) => el.textContent?.trim() ?? "")),
+      devtools.evaluate(() => ({ width: innerWidth, readyState: document.readyState })),
+    ]),
+  ).then(
+    ([tabs, state]) => `DevTools tabs: ${JSON.stringify(tabs)}, width ${state.width}px, document ${state.readyState}`,
+    (error: Error) => `DevTools doesn't respond (${error.message})`,
+  );
   const extensionPages = browser
     .targets()
     .map((target) => target.url())
     .filter((url) => url.startsWith("chrome-extension://"));
   throw new Error(
-    `Transit tab not found in DevTools. DevTools tabs: ${JSON.stringify(tabs)}, width ${state.width}px, ` +
-      `document ${state.readyState}; extension pages: ${JSON.stringify(extensionPages)}. ` +
-      "Screenshot: e2e/screenshots/devtools-without-transit-tab.png",
+    `Transit tab not found in DevTools. ${ui}; extension pages: ${JSON.stringify(extensionPages)}. ` +
+      `Screenshot: ${screenshot}`,
   );
 }
 
