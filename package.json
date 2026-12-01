@@ -24,15 +24,15 @@
     "package": "npm run build && rm -f transit-inspector-*.zip && cd dist && zip -qr ../transit-inspector-$npm_package_version.zip ."
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.6.3",
-    "@types/chrome": "^0.3.6",
+    "@biomejs/biome": "^2.6.8",
+    "@types/chrome": "^0.3.7",
     "@types/har-format": "^1.2.16",
     "@types/node": "^24.19.2",
     "@types/transit-js": "^0.8.3",
-    "puppeteer": "^25.16.0",
+    "puppeteer": "^25.18.1",
     "typescript": "^7.0.2",
-    "vite": "^8.3.5",
-    "vitest": "^5.0.5"
+    "vite": "^8.3.8",
+    "vitest": "^5.1.1"
   },
   "dependencies": {
     "@codemirror/commands": "^6.11.1",
