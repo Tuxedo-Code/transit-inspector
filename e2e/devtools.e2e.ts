@@ -10,6 +10,7 @@ import {
   openPageWithTransitPanel,
   type Panel,
   pressShortcut,
+  SETUP_TIMEOUT_MS,
   setNetworkKeepLog,
   showDevtoolsTab,
 } from "./devtools";
@@ -49,7 +50,7 @@ beforeAll(async () => {
   server = await startTestServer();
   ({ browser, close: closeBrowser } = await launchWithExtension());
   ({ page, devtools, panel } = await openPageWithTransitPanel(browser, server.url));
-});
+}, SETUP_TIMEOUT_MS);
 
 afterAll(async () => {
   await closeBrowser?.();
