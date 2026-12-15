@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.10.2](https://github.com/Tuxedo-Code/transit-inspector/compare/v0.10.1...v0.10.2) (2026-12-15)
+
+
+### Bug Fixes
+
+* **deps:** bump the runtime group across 1 directory with 5 updates ([#31](https://github.com/Tuxedo-Code/transit-inspector/issues/31)) ([3bd4ef6](https://github.com/Tuxedo-Code/transit-inspector/commit/3bd4ef6d81fb44a29384a638cf08f066e7fc3fc0))
+
 ## [0.10.1](https://github.com/Tuxedo-Code/transit-inspector/compare/v0.10.0...v0.10.1) (2026-11-27)
 
 
