@@ -422,10 +422,11 @@ From spec "Later". Not to be started until v1 is done:
   - How: a step in the `release` job, after the attestation and only when a release was created, that uploads the same zip through the Chrome Web Store API and submits it for review. Prefer a service account if the API takes one, otherwise an OAuth refresh token. The credentials live in a GitHub environment that only the `release` job uses, never in `check`, which runs Dependabot's dependency code.
   - Update spec "Releases" and "Later", and `store/listing.md` "Package".
   - Done when: merging a release PR puts that version into store review with no manual step, and the GitHub Release still gets its zip and attestation.
-- [ ] Merge Dependabot PR #19 (dev group)
+- [x] Merge Dependabot PR #19 (dev group)
   - Why: open since 2026-11-01. Its `check` job fails at lint: Biome 2.5.15 -> 2.6.3 formats 5 files differently, so unit and e2e never ran on it. It also bumps puppeteer 25.12 -> 25.16, vite, vitest, `@types/chrome` and `@types/node`.
   - How: on the PR branch, `npm run format` and check the diff is formatting only; commit it as `chore(deps-dev):`; then lint, typecheck, unit and e2e locally (Chrome and Brave). Merge by hand once CI is green (spec "Dependencies and supply chain").
   - Done when: merged with CI green.
+  - Merged 2026-11-26 with CI green. Later dev-group bumps (#28) came through the usual Dependabot flow.
 - [ ] Firefox support ("maybe"; see spec "Supported browsers"):
   - Check what Firefox's `devtools.network` HAR entries contain. If `_resourceType` is missing, find another way to tell Fetch/XHR apart, or list every request that carries Transit.
   - Check the panel, CodeMirror and the clipboard fallback in Firefox DevTools, in both themes.
