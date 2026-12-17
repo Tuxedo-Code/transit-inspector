@@ -26,6 +26,7 @@ import { useEffect, useRef } from "preact/hooks";
 import { enclosingForm, formAt, type PathNode } from "../edn/print";
 import { FindBar } from "./find-bar";
 import type { Reveal } from "./search";
+import { EXPAND_SELECTION, OPEN_STRING } from "./shortcuts";
 
 /** `text` is plain text with control characters made visible, e.g. a string's contents. */
 export type CodeLanguage = "edn" | "json" | "text";
@@ -255,7 +256,7 @@ function stringChips(chips: StringChips): Extension[] {
   );
   return [
     EditorView.decorations.of(Decoration.set(widgets, true)),
-    keymap.of([{ key: "Enter", run: (view) => chips.open(view.state.selection.main.head) }]),
+    keymap.of([{ key: OPEN_STRING.key, run: (view) => chips.open(view.state.selection.main.head) }]),
   ];
 }
 
@@ -282,7 +283,7 @@ function formSelection(forms: Forms): Extension[] {
   return [
     keymap.of([
       {
-        key: "Mod-i",
+        key: EXPAND_SELECTION.key,
         preventDefault: true,
         run(view) {
           const { from, to } = view.state.selection.main;

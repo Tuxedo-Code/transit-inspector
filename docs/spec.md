@@ -2,7 +2,7 @@
 
 Source of truth for product and architecture decisions. If an implementation needs to deviate, update this file in the same change and say why.
 
-Last updated: 2026-11-26
+Last updated: 2026-12-16
 
 ## Goal
 
@@ -229,6 +229,14 @@ Binding, like the non-goals. Changing the promise, or loosening any of the enfor
   - Not done: jumping to the first match while typing (DevTools does; here it would move the cursor, the path and the string viewer on every keystroke).
 - **Side by side:** each pane scrolls on its own horizontally. Vertical scroll sync is a later nice-to-have.
 
+### Keyboard shortcuts
+
+- A "?" button at the toolbar's far right (where the Network panel keeps its settings gear) opens a popover listing the shortcuts, because they can't be found otherwise: even the author had to ask about Cmd+I. The Network panel has no such button; DevTools lists its own shortcuts in Settings > Shortcuts, which can't show an extension's. Decided with the user, over tooltips alone.
+- **What it lists** (`src/ui/shortcuts.ts`, the one source): the panel's own shortcuts (Cmd+F both ways, Cmd+G and Shift+Cmd+G, Cmd+I, Enter on a string, double-clicking a bracket) and CodeMirror's keys that help when reading (fold, unfold, fold all, unfold all, the matching bracket), in the groups Search, EDN and Folding. Not CodeMirror's generic editor keys (Cmd+A, Cmd+D, select line). A unit test checks every CodeMirror key listed against the keymaps the editors load, on macOS, Windows and Linux; the EDN view binds its own keys from the same constants.
+- **Keys** are written per platform, one key cap per key, as on DevTools' Shortcuts page: `⌘ ⇧ G` on macOS (`⌘` before `⌥` and `⇧`, `Ctrl` spelled out), `Ctrl Shift G` elsewhere. The Search button's tooltip names its shortcut in DevTools' tooltip wording: "Search - ⌘ F".
+- **Look** (measured in Chrome 154, light and dark): DevTools' elevated surface (`--sys-color-base-container-elevated`), the Settings dialog's 8px radius and shadow (`--sys-elevation-level3`), the Shortcuts page's bold group headings and key caps (24px, 8px radius, the selected row's color, 6px apart). One grid for all groups, so the keys line up. In a small panel it stays inside and scrolls.
+- **Closing:** a native `popover="auto"`: the button, a click outside, or Esc. DevTools forwards Esc (see "Shortcut forwarding"), and then the browser doesn't close the popover either, so while it is open the panel catches Esc on the document in the capture phase, closes it and keeps the key from DevTools. With it closed, Esc goes to DevTools as before.
+
 ### Look and feel
 
 - **Feel like a built-in DevTools panel, not a separate app.** Where the Network panel has an equivalent control, copy its look and behavior:
@@ -332,7 +340,7 @@ User-facing limitations are listed in [guide.md](guide.md#limitations) (the READ
 
 - **Clipboard (verified):** `navigator.clipboard.writeText` fails in the panel ("Document is not focused"); `document.execCommand('copy')` with a temporary textarea works. The path footer's "Copy path" button tries the former and falls back to the latter. Native Cmd+C in the editor is unaffected.
 - Bodies of old requests may be evicted by DevTools; show the "body no longer available" state.
-- **Shortcut forwarding (verified):** DevTools injects a `keydown` listener on the panel's `document` (bubble phase) that forwards its global shortcuts (Cmd+F, Esc, Cmd+Shift+P...) to DevTools, without checking whether the page already handled them. Keys an editor handles are therefore stopped at the editor (`src/ui/CodeView.tsx`), and Cmd+F elsewhere (which opens the Search pane) is caught on the document in the capture phase (`src/ui/App.tsx`). Every other shortcut still reaches DevTools.
+- **Shortcut forwarding (verified):** DevTools injects a `keydown` listener on the panel's `document` (bubble phase) that forwards its global shortcuts (Cmd+F, Esc, Cmd+Shift+P...) to DevTools, without checking whether the page already handled them. Keys an editor handles are therefore stopped at the editor (`src/ui/CodeView.tsx`), and Cmd+F elsewhere (which opens the Search pane) and Esc while the shortcuts popover is open are caught on the document in the capture phase (`src/ui/App.tsx`, `src/ui/ShortcutsPopover.tsx`). Every other shortcut still reaches DevTools.
 
 ## Later (not v1)
 

@@ -9,6 +9,7 @@ import { SearchPane } from "./SearchPane";
 import { DETAIL_MIN_WIDTH, LIST_MIN_WIDTH, SEARCH_MIN_WIDTH, Splitter } from "./Splitter";
 import type { Reveal } from "./search";
 import { loadListWidth, loadViewMode, saveKeepLog, saveListWidth, saveViewMode, type ViewMode } from "./settings";
+import { IS_MAC } from "./shortcuts";
 import { Toolbar } from "./Toolbar";
 
 function useRows(store: RequestStore): readonly RequestRow[] {
@@ -16,8 +17,6 @@ function useRows(store: RequestStore): readonly RequestRow[] {
   useEffect(() => store.subscribe(setRows), [store]);
   return rows;
 }
-
-const IS_MAC = /Mac/.test(navigator.userAgent);
 
 /**
  * Cmd+F (Ctrl+F) outside the editors, the Network panel's search shortcut: calls `open`, which opens the Search pane.
