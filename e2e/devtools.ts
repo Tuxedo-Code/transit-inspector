@@ -96,12 +96,23 @@ export async function openPageWithTransitPanel(
 ): Promise<{ page: Page; devtools: Page; panel: Panel }> {
   const page = (await browser.pages())[0] ?? (await browser.newPage());
   const devtools = await step("Opening DevTools", 15_000, page.openDevTools(), page);
+  await emulateFocus(await devtools.createCDPSession());
   await waitForTransitTab(browser, devtools, false);
   await step(`Loading ${url}`, 15_000, page.goto(url), devtools);
   await waitForTransitTab(browser, devtools, true);
   const target = await browser.waitForTarget((t) => t.url().endsWith("/panel.html"), { timeout: 10_000 });
   const session = await step("Attaching to the Transit panel", 10_000, target.createCDPSession(), devtools);
   return { page, devtools, panel: await step("Starting the panel's CSP log", 10_000, Panel.create(session), devtools) };
+}
+
+/**
+ * Makes a target behave as if its window had focus. macOS doesn't let a newly launched browser take focus from the
+ * app in use, so with another app in front `document.hasFocus()` was false in every frame and focus-dependent
+ * checks failed (reproduced by activating Finder during a run). The panel is a frame of its own (a separate
+ * target), so it needs this too. Keys sent with Puppeteer reach the focused frame either way.
+ */
+async function emulateFocus(session: CDPSession): Promise<void> {
+  await session.send("Emulation.setFocusEmulationEnabled", { enabled: true });
 }
 
 /** Cmd on macOS, Ctrl elsewhere: the modifier of DevTools' and CodeMirror's shortcuts. */
@@ -251,6 +262,7 @@ export class Panel {
     });
     // Replays the issues raised before this, so violations while the panel started up count too.
     await session.send("Audits.enable");
+    await emulateFocus(session);
     return panel;
   }
 
