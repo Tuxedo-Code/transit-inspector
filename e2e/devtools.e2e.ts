@@ -244,6 +244,21 @@ describe("the Transit panel in real DevTools", () => {
     });
   });
 
+  it("opens the keyboard shortcuts from the ? button; Esc closes them without toggling the Console drawer", async () => {
+    const OPEN = `document.querySelector(".shortcuts").matches(":popover-open")`;
+    const button = await panel.evaluate<{ x: number; y: number }>(`(() => {
+      const rect = document.querySelector("button[aria-label='Keyboard shortcuts']").getBoundingClientRect();
+      return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
+    })()`);
+    const frame = await panelFrameOrigin();
+    await devtools.mouse.click(frame.x + button.x, frame.y + button.y);
+    await panel.waitFor<boolean>(OPEN, Boolean);
+    await pressShortcut(devtools, "Escape");
+    await panel.waitFor<boolean>(OPEN, (open) => !open);
+    await new Promise((r) => setTimeout(r, 500));
+    expect(await devtoolsUi(devtools)).toMatchObject({ drawer: false });
+  });
+
   it("keeps the list across an SPA route change and adds new requests", async () => {
     await page.evaluate(() => (window as unknown as { spa: () => void }).spa());
     await page.evaluate(() => (window as unknown as { later: () => Promise<unknown> }).later());

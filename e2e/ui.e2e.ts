@@ -1105,7 +1105,98 @@ describe("search all requests", () => {
   });
 });
 
+describe("keyboard shortcuts", () => {
+  const MAC = process.platform === "darwin";
+  const isOpen = () => page.$eval(".shortcuts", (popover) => popover.matches(":popover-open"));
+  /** Each row of the popover: its action and its key caps (or the mouse action), as shown. */
+  const rows = () =>
+    page.$$eval(".shortcuts dl > div", (rows) =>
+      rows.map((row) => ({
+        action: row.querySelector("dt")?.textContent,
+        keys: [...(row.querySelector("dd")?.querySelectorAll("kbd") ?? [])].map((kbd) => kbd.textContent),
+        text: row.querySelector("dd")?.textContent,
+      })),
+    );
+
+  it("lists the shortcuts with the platform's keys, from the toolbar's ? button", async () => {
+    expect(await isOpen()).toBe(false);
+    await page.click("button[aria-label='Keyboard shortcuts']");
+    expect(await isOpen()).toBe(true);
+    const shown = await rows();
+    expect(shown).toContainEqual({
+      action: "Expand the selection to the enclosing form",
+      keys: MAC ? ["⌘", "I"] : ["Ctrl", "I"],
+      text: MAC ? "⌘I" : "CtrlI",
+    });
+    expect(shown).toContainEqual({
+      action: "Fold",
+      keys: MAC ? ["⌘", "⌥", "["] : ["Ctrl", "Shift", "["],
+      text: MAC ? "⌘⌥[" : "CtrlShift[",
+    });
+    expect(shown).toContainEqual({ action: "Select a form", keys: [], text: "Double-click a bracket" });
+    expect(await page.$$eval(".shortcuts h2", (headings) => headings.map((h) => h.textContent))).toEqual([
+      "Search",
+      "EDN",
+      "Folding",
+    ]);
+    // The Search button's tooltip names its shortcut, like DevTools' own tooltips.
+    expect(await page.$eval("button[aria-label=Search]", (button) => button.title)).toBe(
+      MAC ? "Search - ⌘ F" : "Search - Ctrl F",
+    );
+  });
+
+  it("closes with the button, a click outside, or Esc, which never reaches DevTools", async () => {
+    const button = "button[aria-label='Keyboard shortcuts']";
+    await page.click(button);
+    await page.click(button);
+    expect(await isOpen()).toBe(false);
+
+    await page.click(button);
+    await page.mouse.click(400, 400);
+    expect(await isOpen()).toBe(false);
+
+    // DevTools listens for Esc on the panel's document, in the bubble phase (docs/spec.md "Shortcut forwarding").
+    await page.evaluate(() => {
+      const seen: string[] = [];
+      (window as unknown as { escapes: string[] }).escapes = seen;
+      document.addEventListener("keydown", (event) => event.key === "Escape" && seen.push("Escape"));
+    });
+    await page.click(button);
+    await page.keyboard.press("Escape");
+    expect(await isOpen()).toBe(false);
+    expect(await page.evaluate(() => (window as unknown as { escapes: string[] }).escapes)).toEqual([]);
+    // With the popover closed, Esc goes on to DevTools as before.
+    await page.keyboard.press("Escape");
+    expect(await page.evaluate(() => (window as unknown as { escapes: string[] }).escapes)).toEqual(["Escape"]);
+  });
+
+  it("stays inside a small panel, scrolling its list", async () => {
+    await page.setViewport({ width: 320, height: 300, deviceScaleFactor: 2 });
+    await page.click("button[aria-label='Keyboard shortcuts']");
+    const box = await page.$eval(".shortcuts", (popover) => {
+      const { left, right, top, bottom } = popover.getBoundingClientRect();
+      return { left, right, top, bottom, scrolls: popover.scrollHeight > popover.clientHeight };
+    });
+    expect(box.left).toBeGreaterThanOrEqual(0);
+    expect(box.right).toBeLessThanOrEqual(320);
+    expect(box.top).toBeGreaterThan(27);
+    expect(box.bottom).toBeLessThanOrEqual(300);
+    expect(box.scrolls).toBe(true);
+  });
+});
+
 describe("screenshots for review", () => {
+  for (const scheme of ["light", "dark"] as const) {
+    it(`renders the keyboard shortcuts (${scheme})`, async () => {
+      await page.emulateMediaFeatures([{ name: "prefers-color-scheme", value: scheme }]);
+      await selectRow("42");
+      await page.click("button[aria-label='Keyboard shortcuts']");
+      await screenshot(`shortcuts-${scheme}`);
+      await page.setViewport({ width: 560, height: 400, deviceScaleFactor: 2 });
+      await screenshot(`shortcuts-narrow-${scheme}`);
+    });
+  }
+
   for (const scheme of ["light", "dark"] as const) {
     it(`renders the Keep log checkbox off, on, hovered and focused (${scheme})`, async () => {
       await page.emulateMediaFeatures([{ name: "prefers-color-scheme", value: scheme }]);

@@ -1,4 +1,6 @@
-import { ClearIcon, FilterIcon, SearchIcon, SidebarIcon } from "./icons";
+import { ClearIcon, FilterIcon, HelpIcon, SearchIcon, SidebarIcon } from "./icons";
+import { ShortcutsPopover } from "./ShortcutsPopover";
+import { withShortcut } from "./shortcuts";
 
 interface Props {
   /** Whether the request list is shown; it can be hidden only while a request is open. */
@@ -36,7 +38,7 @@ export function Toolbar(props: Props) {
       <button
         type="button"
         class="icon-button"
-        title="Search"
+        title={withShortcut("Search", { key: "Mod-f" })}
         aria-label="Search"
         aria-pressed={props.searchOpen}
         onClick={props.onToggleSearch}
@@ -64,6 +66,17 @@ export function Toolbar(props: Props) {
           onInput={(event) => props.onFilter(event.currentTarget.value)}
         />
       </label>
+      {/* At the far end, where the Network panel keeps its settings gear. */}
+      <button
+        type="button"
+        class="icon-button toolbar-end"
+        title="Keyboard shortcuts"
+        aria-label="Keyboard shortcuts"
+        popovertarget="shortcuts"
+      >
+        <HelpIcon />
+      </button>
+      <ShortcutsPopover id="shortcuts" />
     </div>
   );
 }

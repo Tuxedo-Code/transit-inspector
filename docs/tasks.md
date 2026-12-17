@@ -436,6 +436,16 @@ From spec "Later". Not to be started until v1 is done:
   - Cause: the rebuild on `onNavigated` (also fired by SPA `pushState`) reads `getHAR()`, which includes requests still in flight; their rows were kept and the finished entry from `onRequestFinished` was ignored as a duplicate.
   - Fix: requests still waiting (status 0, no `_error`) aren't listed (`isListed` in `src/har.ts`); `RequestStore.add` replaces a row with the same id, newest entry wins. What `getHAR()` holds mid-flight: spec "Capture and navigation".
   - Covered by unit tests and a real-DevTools test with `/api/slow` and `/api/drip` in `e2e/test-server.ts`.
+- [x] Keyboard shortcuts popover (spec "Keyboard shortcuts")
+  - Why: shortcuts such as Cmd+I (expand the form selection), Enter on a string and the fold keys can't be found from the UI; even the author had to ask about Cmd+I.
+  - How: a "?" button at the toolbar's far right opens a popover listing the panel's shortcuts and the CodeMirror keys useful for reading (fold, fold all, matching bracket), with Cmd or Ctrl per platform. The Search button's tooltip shows its shortcut. Decided with the user: a popover rather than tooltips only, at the far right.
+  - Done when: unit tests (the list's keys are really bound) and e2e tests (Chrome and Brave) pass; Esc closes the popover without toggling DevTools' drawer; screenshots in light and dark, wide and narrow, look native; store screenshots regenerated.
+  - `src/ui/shortcuts.ts` holds the list and the per-platform key names; `shortcuts.test.ts` checks CodeMirror's keys against its keymaps on every platform. The EDN view's Cmd+I and Enter come from the same constants.
+  - Measured in DevTools (Chrome 154): the Shortcuts page's key caps (`.keybinds-key`) use the selected row's color; the elevated surface is `--sys-color-base-container-elevated` (now `--elevated-bg`), the Settings dialog's shadow `--sys-elevation-level3`. DevTools on macOS uses native context menus, so there is no soft menu to measure. Tooltips write shortcuts as "Label - ⌘ ⇧ C".
+  - A popover with its own `display` stays visible when closed (it overrides the browser's hiding): set it on `:popover-open` only.
+  - In real DevTools, without the panel's own Esc handler, Esc neither closes the popover nor stays in the panel; the e2e test fails without it (checked).
+  - Fixed the real-DevTools Enter flake noted under "String viewer": with another app in front, macOS doesn't let the launched browser take focus, so `document.hasFocus()` was false. Reproduced every time by activating Finder during a run; `e2e/devtools.ts` now enables CDP focus emulation on the DevTools page and the panel.
+  - Verified: lint, typecheck, unit, UI and real-DevTools e2e in Chrome and Brave (also with Finder taking focus); screenshots `shortcuts-{light,dark}` and `shortcuts-narrow-*`; store screenshots regenerated.
 - [x] Link the GitHub repo from the extension's menu
   - `homepage_url` in the manifest; no panel code, since the panel opening URLs is what the privacy tripwire forbids. Where it shows up and the Web Store trade-off: spec "Architecture".
   - Verified with Puppeteer: `chrome://extensions/?id=<id>` shows "Open extension website", and clicking it (`pierce/#extensionWebsite`) opens the repo in a new tab. The toolbar menu is browser UI Puppeteer can't reach; it uses the same URL.

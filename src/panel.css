@@ -30,6 +30,8 @@
   --ripple: rgb(25 27 31 / 8%);
   --selected-row: #d3e3fd;
   --neutral-container: #e8eaf2;
+  /* Popovers: DevTools' --sys-color-base-container-elevated. */
+  --elevated-bg: #ffffff;
   --primary: #0b57d0;
   --error: #b3261e;
   --selection: #a8c7fa;
@@ -64,6 +66,7 @@
   --ripple: rgb(249 250 252 / 16%);
   --selected-row: #004a77;
   --neutral-container: #363840;
+  --elevated-bg: #363840;
   --primary: #a8c7fa;
   --error: #f2b8b5;
   --selection: #047db7;
@@ -99,6 +102,7 @@
     --ripple: rgb(249 250 252 / 16%);
     --selected-row: #004a77;
     --neutral-container: #363840;
+    --elevated-bg: #363840;
     --primary: #a8c7fa;
     --error: #f2b8b5;
     --selection: #047db7;
@@ -194,6 +198,81 @@ button {
 
 .icon-button[aria-pressed="true"] {
   color: var(--primary);
+}
+
+.toolbar-end {
+  margin-left: auto;
+}
+
+/* Keyboard shortcuts popover, under the toolbar's "?" button. The surface is DevTools' elevated container with
+   its Settings dialog's radius and shadow (--sys-elevation-level3); the group headings, rows and key caps are its
+   Shortcuts page's (measured in Chrome 154, light and dark). Placed by hand rather than with anchor positioning:
+   the button is always at the toolbar's right end. One grid for all groups, so their keys line up. */
+.shortcuts {
+  inset: auto;
+  top: 28px;
+  right: 4px;
+  max-width: calc(100vw - 8px);
+  max-height: calc(100vh - 32px);
+  margin: 0;
+  padding: 6px 14px;
+  overflow: auto;
+  border: none;
+  border-radius: 8px;
+  background: var(--elevated-bg);
+  color: var(--fg);
+  box-shadow:
+    0 4px 8px 3px rgb(0 0 0 / 15%),
+    0 1px 3px rgb(0 0 0 / 30%);
+}
+
+/* Only while open: a display of its own would override the browser's hiding of a closed popover. */
+.shortcuts:popover-open {
+  display: grid;
+  grid-template-columns: minmax(0, max-content) max-content;
+  column-gap: 24px;
+}
+
+.shortcuts section,
+.shortcuts dl,
+.shortcuts dl > div {
+  display: contents;
+}
+
+.shortcuts h2 {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 6px 0;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 16px;
+}
+
+.shortcuts dt,
+.shortcuts dd {
+  display: flex;
+  align-items: center;
+  min-height: 28px;
+  margin: 0;
+  padding: 2px 0;
+}
+
+.shortcuts dd {
+  gap: 6px;
+}
+
+/* DevTools' key caps: their background is the selected row's color in both themes. */
+.shortcuts kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 6px;
+  border-radius: 8px;
+  background: var(--selected-row);
+  color: var(--fg);
+  font: 500 11px / 16px var(--ui-font-family);
 }
 
 /* A toolbar checkbox, as DevTools draws "Keep log": a native box in its accent color, a circle while hovered or

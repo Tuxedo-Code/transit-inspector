@@ -33,6 +33,13 @@ With the cursor on any string, Enter opens it too. Select and copy in the viewer
 
 **Layout.** Drag the border between the request list and the detail view to resize them. The width is remembered. The "Hide request list" button in the toolbar gives the detail view the full width.
 
+**Keyboard shortcuts.** Click the **?** button at the right end of the toolbar to list them all. Esc closes the list. Besides the ones above:
+
+- Cmd+G and Shift+Cmd+G: next and previous match in a body.
+- Shift+Cmd+\\: go to the matching bracket.
+- Cmd+Option+[ and Cmd+Option+]: fold and unfold the form at the cursor (Ctrl+Shift+[ and ] on Windows and Linux).
+- Ctrl+Option+[ and Ctrl+Option+]: fold and unfold everything (Ctrl+Alt on Windows and Linux; Ctrl on macOS too).
+
 **Theme.** The panel follows the DevTools light or dark theme.
 
 ## Limitations

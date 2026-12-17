@@ -12,6 +12,17 @@ export function ClearIcon() {
   );
 }
 
+/** A question mark in a circle: the keyboard shortcuts button. */
+export function HelpIcon() {
+  return (
+    <svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" {...stroke} stroke-linecap="round">
+      <circle cx="10" cy="10" r="6.25" />
+      <path d="M8.1 8.4a1.95 1.95 0 1 1 2.75 1.8c-.5.22-.85.62-.85 1.15v.25" />
+      <path d="M10 13.6v.05" />
+    </svg>
+  );
+}
+
 export function SidebarIcon({ open }: { open: boolean }) {
   return (
     <svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" {...stroke}>
