@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.11.0](https://github.com/Tuxedo-Code/transit-inspector/compare/v0.10.2...v0.11.0) (2026-12-18)
+
+
+### Features
+
+* list the keyboard shortcuts in a popover from a ? button in the toolbar ([ed3ef0b](https://github.com/Tuxedo-Code/transit-inspector/commit/ed3ef0b9fd82a434a8cf27f1de924bb59d5bb110))
+
 ## [0.10.2](https://github.com/Tuxedo-Code/transit-inspector/compare/v0.10.1...v0.10.2) (2026-12-15)
 
 
