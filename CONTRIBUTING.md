@@ -42,6 +42,8 @@ For UI changes, check the screenshots in `e2e/screenshots/` in light and dark, a
 
 Commit messages (or squash-merge titles) follow [Conventional Commits](https://www.conventionalcommits.org). `feat:` and `fix:` are for user-visible changes: they end up in the changelog and trigger a release. Use `docs:`, `ci:`, `chore:` and so on for the rest.
 
+A pull request with more than one `feat:`/`fix:` commit (or a `fix:` next to `chore:`/`refactor:` commits) is merged with **rebase and merge**, not squash, so each commit reaches the changelog; say so at the top of the PR body.
+
 Releases are automated with release-please: pushes to `main` keep a release PR open, and merging it publishes a GitHub Release with the changelog and the zip. Never edit `CHANGELOG.md` or the `package.json` version, tag, or create GitHub Releases by hand. To force a version, put a `Release-As: x.y.z` footer in a commit. See [docs/spec.md "Releases"](docs/spec.md#releases).
 
 ## Project docs
