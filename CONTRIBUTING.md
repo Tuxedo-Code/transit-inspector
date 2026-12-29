@@ -44,7 +44,7 @@ Commit messages (or squash-merge titles) follow [Conventional Commits](https://w
 
 A pull request with more than one `feat:`/`fix:` commit (or a `fix:` next to `chore:`/`refactor:` commits) is merged with **rebase and merge**, not squash, so each commit reaches the changelog; say so at the top of the PR body.
 
-Releases are automated with release-please: pushes to `main` keep a release PR open, and merging it publishes a GitHub Release with the changelog and the zip. Never edit `CHANGELOG.md` or the `package.json` version, tag, or create GitHub Releases by hand. To force a version, put a `Release-As: x.y.z` footer in a commit. See [docs/spec.md "Releases"](docs/spec.md#releases).
+Releases are automated with release-please: pushes to `main` keep a release PR open, and merging it publishes a GitHub Release with the changelog and the zip. Then the `store` job waits for the maintainer's approval in the Actions run and submits the zip to the Chrome Web Store for review. Never edit `CHANGELOG.md` or the `package.json` version, tag, or create GitHub Releases by hand. To force a version, put a `Release-As: x.y.z` footer in a commit. See [docs/spec.md "Releases"](docs/spec.md#releases).
 
 ## Project docs
 

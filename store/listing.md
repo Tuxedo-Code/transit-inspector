@@ -8,7 +8,7 @@ The images in this folder come from `npm run build && node store/make-images.ts`
 
 ## Package
 
-Upload `transit-inspector-<version>.zip` from the GitHub Release. The store takes the name, the summary (the manifest's `description`), the version and the icon from it.
+CI uploads `transit-inspector-<version>.zip` from each GitHub Release and submits it for review, once the maintainer approves the `store` job (spec "Releases"). If that job fails, upload the zip from the GitHub Release by hand here. The store takes the name, the summary (the manifest's `description`), the version and the icon from it. Listing fields and images are never uploaded by CI: enter changes to them by hand.
 
 ## Store listing tab
 

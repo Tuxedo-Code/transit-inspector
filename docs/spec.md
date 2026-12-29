@@ -272,7 +272,7 @@ The npm scripts are listed in [CONTRIBUTING.md "Commands"](../CONTRIBUTING.md#co
 
 ## Install
 
-- **Chrome Web Store** (the main path): [Transit Inspector](https://chromewebstore.google.com/detail/transit-inspector/joifcbakodflahdjmbdjjlcolaeppehm). Brave installs from it too. Store installs update automatically once a release has been uploaded (see "Releases").
+- **Chrome Web Store** (the main path): [Transit Inspector](https://chromewebstore.google.com/detail/transit-inspector/joifcbakodflahdjmbdjjlcolaeppehm). Brave installs from it too. Store installs update automatically once a release passes the store's review (see "Releases").
 - **Release zip** (the alternative: a specific version, a build checked with its attestation, or a browser without the store): users unzip it and load it with "Load unpacked" (steps in the [README](../README.md#install)). These installs never update themselves.
 - Self-signed `.crx` files are not installable on Mac/Windows Chrome without enterprise policy, so they are not used.
 
@@ -286,10 +286,26 @@ The npm scripts are listed in [CONTRIBUTING.md "Commands"](../CONTRIBUTING.md#co
 - Dependency bumps of shipped code are `fix(deps):` commits, so they go through the same release PR (see "Dependencies and supply chain").
 - To force a specific next version, add a `Release-As: x.y.z` footer to a commit message. The first release used `initial-version` in `release-please-config.json`: a manifest at `0.0.0` counts as "never released", and the node strategy would otherwise start at 1.0.0.
 - Settings required: "Allow GitHub Actions to create and approve pull requests" under Actions > General, first in the Tuxedo-Code organization settings (it overrides the repo), then in the repo. Without it, the `release` job can't open the release PR.
-- **Chrome Web Store:** the release zip has `manifest.json` at its root, a version Chrome accepts and the icons, so it is uploaded to the store as is.
+- **Chrome Web Store:** the release zip has `manifest.json` at its root, a version Chrome accepts and the icons, so the store takes it as is.
+  - **Upload from CI** (decided 2026-12-29): when `release` creates a release, the `store` job submits that release's zip for review.
+    - **What it does:**
+      - It downloads the zip from the GitHub Release, so the store gets exactly the attested bytes.
+      - It uploads the zip through Chrome Web Store API v2 and waits for the store to process it.
+      - It publishes with `DEFAULT_PUBLISH`, so the version goes live as soon as review approves.
+    - **Approval:** the job runs in the `chrome-web-store` GitHub environment. Only `main` may deploy to it, and the maintainer is its required reviewer, so every release waits for one Approve click before anything reaches the store.
+    - **Why the approval is binding:** without it, write access to the repo would be enough to ship an update to every store user. Before CI uploads, that also took the Google account and its 2-step verification. The panel sees the headers of inspected requests, cookies included, so a hijacked update would do real harm.
+      - The approval and a ruleset on `main` are both binding: no force pushes or deletions, changes only through PRs, and no bypass list.
+      - The ruleset can't require the `check` and `edge` status checks yet: CI doesn't run on release PRs (see above), so the release PR could never be merged. Add them once release-please has its own token (see "Later").
+      - Change this decision before removing either one to make releases faster.
+    - **Login:** no stored secret. GitHub's OIDC token goes through GCP Workload Identity Federation and becomes a short-lived token for a service account, which is the publisher's one service account in the developer dashboard (Account). The provider's condition accepts only the subject `repo:Tuxedo-Code/transit-inspector:environment:chrome-web-store`.
+    - **Settings:** the environment's variables `CWS_PUBLISHER_ID`, `GCP_WIF_PROVIDER` and `GCP_SERVICE_ACCOUNT`, none of them secret.
+    - **Limits:**
+      - The API doesn't change listing fields or images: those stay manual, from `store/listing.md`.
+      - A visibility change made in the dashboard blocks API publishes until one manual publish.
+      - An upload fails unless the version is higher than the store's, and may fail while an earlier version is still in review.
+      - If the job fails, the GitHub Release is still complete: re-run the job, or upload the zip by hand.
   - `store/listing.md` holds every listing field and the privacy-practices answers; its claims must stay true, like those in `PRIVACY.md` and the README (see "Privacy").
   - The screenshots and the promo tile in `store/` come from `node store/make-images.ts`: it replays `samples/basic.har` from a local server that Chrome reaches as `app.example.com`, and captures the real panel in an undocked 800x500 DevTools window, zoomed 1.6x to the store's 1280x800 so the text is readable. Each screenshot shows a different feature. The same run makes the README's screenshot, `docs/screenshot-{light,dark}.png`, at 2x in a window about as wide as GitHub shows it. Run it on a retina Mac after UI changes, since it renders with the system fonts and needs the extra pixels for the zoom.
-  - Uploads are by hand in the developer dashboard for now (see "Later").
 
 ## Dependencies and supply chain
 
@@ -306,7 +322,7 @@ In place since T18.
 - **Actions** are pinned to full commit SHAs with a version comment (Dependabot updates both), checkouts use `persist-credentials: false`, and the `check` job has no secrets: Dependabot PRs run new dependency code there.
 - **Release provenance:** the release job attests the zip with `actions/attest-build-provenance`, after the upload so a failure can't leave a release without its zip (attestations need a public repo, which it is). Users verify a download with `gh attestation verify transit-inspector-<version>.zip -R Tuxedo-Code/transit-inspector`. It proves where the zip was built, not that the code is safe.
 - **Repo settings:** Dependabot alerts and security updates, secret scanning with push protection, private vulnerability reporting. `SECURITY.md` says how to report.
-- **Note:** unpacked installs never auto-update, so dependency releases only reach users who reinstall. Web Store installs get every release automatically once it is uploaded to the store (by hand for now, see "Releases"), which makes the manual merge more important.
+- **Note:** unpacked installs never auto-update, so dependency releases only reach users who reinstall. Web Store installs get every release automatically once the store's review approves it (see "Releases"), which makes the manual merge and the store approval more important.
 
 ## Testing
 
@@ -332,7 +348,7 @@ In place since T18.
   - Passed 8 runs in a row when set up. If it becomes flaky, fix it or fall back to a short manual checklist in `CONTRIBUTING.md`.
 - The real DevTools tests also prove the privacy promise: no CSP violations during normal use, and nothing sent from the panel reaches a server (see "Privacy").
 - Both layers run with `npm run test:e2e` (Vitest, `e2e/*.e2e.ts`). Screenshots go to `e2e/screenshots/` (gitignored) for review.
-- **CI (GitHub Actions, `.github/workflows/ci.yml`):** lint, typecheck, unit and e2e on every push to `main` and every pull request. On Linux, e2e runs under `xvfb-run` because the DevTools tests need a headed browser. Screenshots are uploaded as a workflow artifact. An `edge` job runs the real-DevTools tests again in the Microsoft Edge (stable) that the runner image ships, and uploads its own screenshots, including the real DevTools window in light and dark (`devtools-<browser>-{light,dark}.png`, named after the product the browser reports). On `main`, a `release` job follows (see "Releases").
+- **CI (GitHub Actions, `.github/workflows/ci.yml`):** lint, typecheck, unit and e2e on every push to `main` and every pull request. On Linux, e2e runs under `xvfb-run` because the DevTools tests need a headed browser. Screenshots are uploaded as a workflow artifact. An `edge` job runs the real-DevTools tests again in the Microsoft Edge (stable) that the runner image ships, and uploads its own screenshots, including the real DevTools window in light and dark (`devtools-<browser>-{light,dark}.png`, named after the product the browser reports). On `main`, a `release` job follows, then a `store` job when a release was created (see "Releases").
 
 ## Known risks
 
@@ -351,7 +367,6 @@ User-facing limitations are listed in [guide.md](guide.md#limitations) (the READ
 - Vertical scroll sync between EDN and Transit panes.
 - Dimmed parent path next to the Name when names collide.
 - Web Worker decoding.
-- Upload each release zip to the Chrome Web Store from CI (Chrome Web Store API), instead of by hand (see "Releases").
 - Firefox support (see "Supported browsers" for the known gaps).
 - release-please with its own GitHub App or fine-grained token instead of `GITHUB_TOKEN`, so CI really runs on release PRs (today they show a failed run with zero jobs).
 - Intercept and override (requires `chrome.debugger`; see Non-goals).

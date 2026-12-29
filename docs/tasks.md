@@ -417,11 +417,18 @@ From spec "Later". Not to be started until v1 is done:
   - Done by the user: developer account and the first upload. The listing is live (link in spec "Install"); README "Install" puts the store first, the zip second. The CI upload is its own task below.
   - `make-images.ts` needs `--disable-features=HttpsUpgrades,HttpsFirstBalancedModeAutoEnable`: Chrome 154 blocks plain http to a public host name (`ERR_BLOCKED_BY_CLIENT`), even when `--host-resolver-rules` maps it to localhost.
   - Screenshots are zoomed 1.6x (DevTools at 800x500) since 1x text was unreadable in the store. There are 5, one feature each: EDN with the path, side by side, a string as text, a lint tooltip, search. The lint tooltip closes when the theme changes, so set the theme before hovering. The string chip opens on mousedown, so use the real mouse rather than `.click()`.
-- [ ] Upload each release to the Chrome Web Store from CI (spec "Later")
+- [~] Upload each release to the Chrome Web Store from CI (spec "Releases")
   - Why: every release is uploaded by hand in the developer dashboard, so store users fall behind the GitHub releases. Store installs update automatically, so this is how fixes reach most users.
-  - How: a step in the `release` job, after the attestation and only when a release was created, that uploads the same zip through the Chrome Web Store API and submits it for review. Prefer a service account if the API takes one, otherwise an OAuth refresh token. The credentials live in a GitHub environment that only the `release` job uses, never in `check`, which runs Dependabot's dependency code.
-  - Update spec "Releases" and "Later", and `store/listing.md` "Package".
-  - Done when: merging a release PR puts that version into store review with no manual step, and the GitHub Release still gets its zip and attestation.
+  - How: a `store` job after `release`, in the `chrome-web-store` environment. It downloads the release zip, logs in keyless (GitHub OIDC, then GCP Workload Identity Federation, then a service account), uploads through Chrome Web Store API v2 and publishes with `DEFAULT_PUBLISH`.
+  - Changed from the first plan (decided 2026-12-29): the environment requires the maintainer's approval, and `main` gets a ruleset. Without them, write access to the repo alone would ship to store users. The reason is in spec "Releases".
+  - Done when: merging a release PR and approving the `store` job puts that version into store review with no other manual step, and the GitHub Release still gets its zip and attestation.
+  - Status: the workflow and docs are in. Waiting on the maintainer's one-time setup:
+    - GCP: project, service account, WIF pool and provider with the subject condition.
+    - The service account added in the dashboard (Account).
+    - The environment, with branch `main`, a required reviewer and the three variables.
+    - The `main` ruleset: PRs only, no force pushes or deletions, no bypass. Required status checks have to wait for "release-please with its own token", because CI doesn't run on release PRs.
+  - Do the setup before merging this: a job that names a missing environment makes GitHub create it with no protection rules.
+  - Then the first real release verifies the task. Google doesn't document WIF for the store API: if login fails, upload by hand, fix the GCP config and re-run the job.
 - [x] Merge Dependabot PR #19 (dev group)
   - Why: open since 2026-11-01. Its `check` job fails at lint: Biome 2.5.15 -> 2.6.3 formats 5 files differently, so unit and e2e never ran on it. It also bumps puppeteer 25.12 -> 25.16, vite, vitest, `@types/chrome` and `@types/node`.
   - How: on the PR branch, `npm run format` and check the diff is formatting only; commit it as `chore(deps-dev):`; then lint, typecheck, unit and e2e locally (Chrome and Brave). Merge by hand once CI is green (spec "Dependencies and supply chain").
