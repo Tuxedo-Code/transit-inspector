@@ -84,6 +84,9 @@ jobs:
       # Build provenance attestation for the zip.
       id-token: write
       attestations: write
+    outputs:
+      release_created: ${{ steps.release.outputs.release_created }}
+      tag_name: ${{ steps.release.outputs.tag_name }}
     steps:
       - id: release
         uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
@@ -110,3 +113,67 @@ jobs:
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: transit-inspector-${{ steps.release.outputs.version }}.zip
+
+  # Submits each release's zip to the Chrome Web Store, which publishes it once review approves it.
+  # The `chrome-web-store` environment holds the job until the maintainer approves it, and only `main` may
+  # deploy to it. Google trusts no other job: its Workload Identity Federation condition names this repo and
+  # environment. Keep the approval (spec "Releases"): without it, repo write access alone ships to store users.
+  # A failure here leaves the GitHub Release complete: re-run this job, or upload by hand (store/listing.md).
+  store:
+    needs: release
+    if: needs.release.outputs.release_created
+    runs-on: ubuntu-24.04
+    environment: chrome-web-store
+    concurrency:
+      group: store
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      # Keyless login: GitHub's OIDC token is exchanged for a short-lived service account token.
+      id-token: write
+    env:
+      # The item ID is the one in the store URL (spec "Install").
+      ITEM: publishers/${{ vars.CWS_PUBLISHER_ID }}/items/joifcbakodflahdjmbdjjlcolaeppehm
+    steps:
+      # The zip the release published and attested, not a rebuild.
+      - run: gh release download "$TAG" -R "$GITHUB_REPOSITORY" -p 'transit-inspector-*.zip' -O package.zip
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.release.outputs.tag_name }}
+      - id: auth
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_SERVICE_ACCOUNT }}
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/chromewebstore
+          create_credentials_file: false
+      # Chrome Web Store API v2: upload, wait while the store processes the package, submit it for review.
+      # DEFAULT_PUBLISH publishes as soon as review approves. Uploads fail unless the version is higher than
+      # the store's, and may fail while an earlier version is still in review: then finish in the dashboard.
+      - run: |
+          set -euo pipefail
+          api=https://chromewebstore.googleapis.com
+          auth="Authorization: Bearer $TOKEN"
+          # On an HTTP error, print the body before failing: it says why (e.g. the version isn't higher).
+          res=$(curl -sS --fail-with-body -X POST -H "$auth" -T package.zip "$api/upload/v2/$ITEM:upload") ||
+            { echo "$res"; exit 1; }
+          echo "$res"
+          state=$(jq -r .uploadState <<<"$res")
+          for _ in $(seq 30); do
+            [ "$state" = IN_PROGRESS ] || break
+            sleep 10
+            res=$(curl -sS --fail-with-body -H "$auth" "$api/v2/$ITEM:fetchStatus") || { echo "$res"; exit 1; }
+            state=$(jq -r .lastAsyncUploadState <<<"$res")
+          done
+          if [ "$state" != SUCCEEDED ]; then
+            echo "::error::Chrome Web Store upload ended in state $state"
+            exit 1
+          fi
+          curl -sS --fail-with-body -X POST -H "$auth" -H "Content-Type: application/json" \
+            -d '{"publishType": "DEFAULT_PUBLISH"}' "$api/v2/$ITEM:publish"
+          echo
+          # The submitted version and its review state, for the log.
+          curl -sS --fail-with-body -H "$auth" "$api/v2/$ITEM:fetchStatus"
+        env:
+          TOKEN: ${{ steps.auth.outputs.access_token }}
