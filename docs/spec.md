@@ -159,7 +159,7 @@ Built in `src/sources/firefox.ts` ([tasks.md](tasks.md) "Firefox support, step 1
   - requests that never got a response (network error, CORS, cancelled) are listed grayed.
 - **A real page load clears the list; SPA route changes do not** (see "Capture and navigation"), unless **"Keep log"** is on:
   - a toolbar checkbox named, worded, placed and drawn like the Network panel's (after the Search button, between separators; measured in Chrome 154). Off by default, and remembered (see "Privacy");
-  - on: a page load drops nothing. Rows from earlier loads keep their bodies (the panel holds them), so they still open and decode after DevTools has forgotten them. The 1,000-request cap still applies, and Clear still empties the list;
+  - on: a page load drops nothing. Rows from earlier loads keep their bodies (the panel holds them), so they still open and decode after DevTools has forgotten them. The 1,000-request cap still applies, and Clear still empties the list. Requests a page load dropped while it was off don't come back when it's turned on, though DevTools may still list them (the Network panel's own "Keep log", or Firefox's log: "Capture and navigation in Firefox");
   - off: a page load keeps only the new load's requests, even when the Network panel's own "Keep log" is on. The two checkboxes are independent, like the Network and Console panels' own;
   - unchecking it drops nothing by itself; the next page load does, as in the Network panel;
   - no marker between page loads: the Network panel's request table has none either (only its timeline overview marks the loads).

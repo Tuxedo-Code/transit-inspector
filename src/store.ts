@@ -23,6 +23,11 @@ export class RequestStore implements Sink {
   /** Ids the user cleared; ignored if a later `replace` brings them back. */
   private readonly cleared = new Set<string>();
   /**
+   * Ids of earlier page loads that a `replace` without "Keep log" left out, while DevTools still lists them. Turning
+   * "Keep log" on later doesn't bring them back.
+   */
+  private readonly leftOut = new Set<string>();
+  /**
    * Order in which entries arrived from the source. HAR start times only have millisecond precision,
    * so requests often share one; arrival order (DevTools lists entries in start order) breaks the tie.
    */
@@ -61,10 +66,11 @@ export class RequestStore implements Sink {
 
   /**
    * Without "Keep log", the list becomes the current page load's entries: rows missing from them are dropped, and
-   * entries from earlier loads that DevTools kept (its own "Keep log") are ignored. With it, nothing is dropped.
+   * entries from earlier loads that DevTools kept (its own "Keep log") are ignored. With it, nothing is dropped, and
+   * earlier loads are listed too, except entries an earlier `replace` without it left out.
    */
   replace(entries: RawEntry[], currentPage?: string): void {
-    if (!this.keepLog) entries = onPage(entries, currentPage);
+    entries = this.toList(entries, currentPage);
     const ids = new Set(entries.map((raw) => entryId(raw.entry)));
     for (const id of this.cleared) if (!ids.has(id)) this.cleared.delete(id);
     if (this.keepLog) {
@@ -78,6 +84,16 @@ export class RequestStore implements Sink {
     this.rows = [...this.known.values()].sort(this.byStart);
     this.emit();
     this.ingest(entries, false);
+  }
+
+  /** The entries of a `replace` to list: the current page load's, and with "Keep log" the earlier ones not left out. */
+  private toList(entries: RawEntry[], currentPage: string | undefined): RawEntry[] {
+    const listed = new Set(entries.map((raw) => entryId(raw.entry)));
+    for (const id of this.leftOut) if (!listed.has(id)) this.leftOut.delete(id);
+    const current = new Set(onPage(entries, currentPage));
+    if (this.keepLog) return entries.filter((raw) => current.has(raw) || !this.leftOut.has(entryId(raw.entry)));
+    for (const raw of entries) if (!current.has(raw)) this.leftOut.add(entryId(raw.entry));
+    return [...current];
   }
 
   clear(): void {

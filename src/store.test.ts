@@ -175,6 +175,19 @@ describe("RequestStore", () => {
       expect(paths(store)).toEqual(["/a", "/c"]);
     });
 
+    it("turned on, doesn't bring back rows an earlier page load left out", async () => {
+      const store = new RequestStore();
+      store.replace([onPage("page_1", "/a", 1)], "page_1");
+      await settle();
+      // DevTools (the Network panel's Keep log, or Firefox's own log) still lists the first load.
+      store.replace([onPage("page_1", "/a", 1), onPage("page_2", "/b", 2)], "page_2");
+      await settle();
+      store.setKeepLog(true);
+      store.replace([onPage("page_1", "/a", 1), onPage("page_2", "/b", 2), onPage("page_3", "/c", 3)], "page_3");
+      await settle();
+      expect(paths(store)).toEqual(["/b", "/c"]);
+    });
+
     it("turned off, drops nothing until the next page load", async () => {
       const store = new RequestStore();
       store.setKeepLog(true);
