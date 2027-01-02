@@ -292,6 +292,9 @@ export class Firefox {
       await toolbox.selectTool(tool.id);
     `);
     const panel = await FirefoxPanel.attach(this);
+    // The first add-on call connects DevTools' network log for add-ons (spec "Capture and navigation in Firefox").
+    // Load the page only once that answered: on CI, requests made while it connected were never logged at all.
+    await panel.evaluate(`new Promise((resolve) => chrome.devtools.network.getHAR(() => resolve(true)))`);
     await this.navigate(url);
     await this.focusPanel();
     return panel;
