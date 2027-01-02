@@ -93,6 +93,37 @@ Binding, like the non-goals. Changing the promise, or loosening any of the enfor
   - With the Network panel's own "Keep log" on, `getHAR()` keeps every earlier page load too (verified in Chrome 154). Each entry's `pageref` names its page load; `log.pages` has one page per real load, listed newest first, and `pushState` adds none. By the time `onNavigated` fires, `getHAR()` already lists the new page. The source passes the newest page (by start time) along with the rebuilt list, and our own "Keep log" decides what to keep (see "Request capture rules").
 - Request payload: `request.postData.text`. Response body: `getContent((content, encoding))`, where `encoding` is `""` for text.
 
+### Capture and navigation in Firefox (verified in the Firefox spike, Firefox 160)
+
+Not built yet ([tasks.md](tasks.md) "Firefox support, step 1"); these are the facts the Firefox rules will rest on. Recorded against `e2e/test-server.ts` with the current build; on the same page, the panel lists nothing in Firefox today, because no entry has `_resourceType`.
+
+- **Works without the Network panel.** `onRequestFinished` fires, and `getHAR()` backfills requests made while DevTools was open but before the Transit tab was first opened. A listener added late gets no replay of earlier requests.
+- **Entries:**
+  - no `_resourceType`; only `_securityState` and `_priority` are added;
+  - request headers carry `Sec-Fetch-Dest`: `empty` for fetch and XHR, `document`, `image` and so on. Firefox sends it only to potentially trustworthy origins: present on `127.0.0.1`, absent on plain http to another host name.
+- **Bodies:**
+  - only `onRequestFinished` entries have `getContent()`, and its callback's second argument is the MIME type, not an encoding;
+  - `getHAR()` entries have no `getContent()`, but carry the body in `response.content.text`. While downloading, that text is partial;
+  - nothing is truncated: 2 MB and 12 MB bodies arrived whole both ways. Firefox's 1 MB `devtools.netmonitor.bodyLimit` doesn't apply to this API.
+- **Failures:**
+  - status 0 and no `_error`. A closed port has no MIME type or size, and `time` 0; an aborted request has size 0. `onRequestFinished` fires for both;
+  - in `getHAR()`, a request still waiting for its response looks the same: status 0, `time` 0;
+  - a cross-origin response blocked by CORS is reported as received, status 200 with its body (Chrome reports it as failed).
+- **Navigation:**
+  - `onNavigated` fires on real page loads only, not on `pushState`;
+  - it may come before or after the new page's `onRequestFinished` events (both seen);
+  - `getHAR()` can be staler than events already delivered. Once, a POST that had already finished with 200 was still status 0 in `getHAR()` when `onNavigated` fired, so rebuilding from it dropped the finished row. Rebuilding on `onNavigated` the Chrome way is therefore unreliable in Firefox;
+  - `getHAR()` drops earlier page loads on reload. With the Network panel's "Persist Logs" on it keeps them, but lists a single page, and every entry has that page's `pageref`, so `pageref` can't tell the loads apart. Page ids also change on every call.
+- **Theme:** `themeName` is `light` or `dark`. `onThemeChanged` exists and `setThemeChangeHandler` doesn't, so today the panel keeps its starting theme when DevTools' theme changes.
+- `panels.create` with an empty icon path works; the tab shows the extension's icon.
+- **Not checked yet:** the clipboard fallback, which keys Firefox DevTools forwards from the panel (Esc, Cmd+F), and CSP violations at panel startup. Each needs real input or the browser console, which the Firefox driver (step 2) will provide.
+- **Automation** (step 2's feasibility, 5 runs in a row, about 1.2 s each):
+  - Firefox runs with WebDriver BiDi and system access (`--remote-allow-system-access`). The extension is installed as a temporary add-on (`webExtension.install`).
+  - Code in the browser window opens DevTools (`gDevTools.showToolboxForTab`) and selects the Transit tab.
+  - The panel is reached through DevTools' own add-on debugging (`CommandsFactory.forAddon`, what about:debugging's "Inspect" uses): the panel is one of the add-on's targets, and `scriptCommand.execute` runs code in it, with `chrome.devtools` available.
+  - BiDi itself can't address the panel: it lists only tabs, and the panel is a top-level frame of its own inside DevTools.
+  - A JSWindowActor doesn't work either: the extension process can't load the actor's module from disk.
+
 ## Request capture rules
 
 - **Only Fetch/XHR requests are listed** (HAR `_resourceType` is `"fetch"` or `"xhr"`; verified). Everything else is ignored entirely.
