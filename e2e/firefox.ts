@@ -283,6 +283,10 @@ export class Firefox {
     await this.evaluateInWindow(`
       const { gDevTools } = require("devtools/client/framework/devtools");
       const toolbox = await gDevTools.showToolboxForTab(gBrowser.selectedTab, { hostType: "bottom" });
+      // Connect DevTools' network log for add-ons first, and wait until it is (spec "Capture and navigation in
+      // Firefox", "Backfill is late"): only the first caller waits, later ones get the log while it still connects,
+      // and on CI the page's requests made meanwhile were never logged.
+      await toolbox.getNetMonitorAPI();
       const deadline = Date.now() + 20000;
       let tool;
       while (!(tool = toolbox.getAdditionalTools().find((t) => t.label === "Transit"))) {
@@ -292,9 +296,6 @@ export class Firefox {
       await toolbox.selectTool(tool.id);
     `);
     const panel = await FirefoxPanel.attach(this);
-    // The first add-on call connects DevTools' network log for add-ons (spec "Capture and navigation in Firefox").
-    // Load the page only once that answered: on CI, requests made while it connected were never logged at all.
-    await panel.evaluate(`new Promise((resolve) => chrome.devtools.network.getHAR(() => resolve(true)))`);
     await this.navigate(url);
     await this.focusPanel();
     return panel;
