@@ -51,10 +51,29 @@ export function decodeTransit(text: string): DecodeResult {
     decoded = reader.read(text);
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    const position = /at position (\d+)/.exec(message)?.[1];
-    return { ok: false, message, ...(position ? { position: Number(position) } : {}) };
+    const position = jsonErrorPosition(message, text);
+    return { ok: false, message, ...(position === undefined ? {} : { position }) };
   }
   return { ok: true, value: toNode(decoded) };
+}
+
+/**
+ * The offset of a JSON.parse error in `text`, from its message: V8 says "at position 6", Firefox "at line 2 column 3"
+ * (both 1-based).
+ */
+export function jsonErrorPosition(message: string, text: string): number | undefined {
+  const position = /at position (\d+)/.exec(message)?.[1];
+  if (position) return Number(position);
+  const lineColumn = /at line (\d+) column (\d+)/.exec(message);
+  if (!lineColumn) return undefined;
+  const [line, column] = [Number(lineColumn[1]), Number(lineColumn[2])];
+  let offset = 0;
+  for (let i = 1; i < line; i++) {
+    const newline = text.indexOf("\n", offset);
+    if (newline === -1) return undefined;
+    offset = newline + 1;
+  }
+  return offset + column - 1;
 }
 
 function toNode(value: unknown): EdnNode {

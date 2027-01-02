@@ -28,6 +28,7 @@ Load the `dist/` folder with **Load unpacked** in `chrome://extensions`, as in t
 - `npm test`: unit tests (Vitest).
 - `npm run test:e2e`: build, then run the Puppeteer tests in Chrome for Testing, including the extension in real DevTools. Opens a visible Chrome window. Screenshots land in `e2e/screenshots/`.
 - `E2E_BROWSER="/Applications/Brave Browser.app/Contents/MacOS/Brave Browser" npm run test:e2e`: run the real-DevTools tests in Brave, or any other Chromium executable. The UI tests always use Chrome for Testing.
+- `E2E_BROWSER=firefox npm run test:e2e`: run both the UI and real-DevTools tests in Firefox (stable, installed into Puppeteer's cache on first use), with `dist-firefox/`. `E2E_BROWSER` can also be a Firefox executable.
 - `npm run lint` / `npm run format`: Biome check / fix.
 - `npm run typecheck`: TypeScript only.
 - `npm run package`: build and zip `dist/` into the same `transit-inspector-<version>.zip` that releases ship, and `dist-firefox/` into `transit-inspector-firefox-<version>.zip` (not released yet).

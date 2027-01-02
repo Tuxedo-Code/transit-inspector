@@ -14,7 +14,7 @@ Primary use: open DevTools on an app that talks Transit to its backend, click a 
 
 - **Chrome** and **Brave**: supported. The full real-DevTools test suite passes in both (verified with Chrome for Testing 154 and Brave 154). The same build works unchanged.
 - Other Chromium browsers (Edge, Vivaldi, Opera, Arc) use the same extension APIs and likely work, but are untested.
-- **Firefox**: planned, in two steps ([tasks.md](tasks.md) "Firefox support"): first the extension itself, then automated tests and the first release. Decided 2026-12-29:
+- **Firefox**: planned, in three steps ([tasks.md](tasks.md) "Firefox support"): the extension itself, then automated tests, then the first release. Decided 2026-12-29:
   - published on addons.mozilla.org (AMO), the counterpart of the Chrome Web Store, from CI behind the maintainer's approval;
   - the panel looks like Firefox DevTools in Firefox (its own measured palette), as it looks like Chrome DevTools in Chromium (see "Look and feel");
   - no Firefox release until the Firefox UI and real-DevTools tests run in CI, the same bar as Chromium.
@@ -108,7 +108,7 @@ Built in `src/sources/firefox.ts` ([tasks.md](tasks.md) "Firefox support, step 1
 **What Firefox delivers:**
 
 - **Works without the Network panel.** `onRequestFinished` fires, and `getHAR()` backfills requests made while DevTools was open but before the Transit tab was first opened. A listener added late gets no replay of earlier requests.
-- **Backfill is late** (Firefox 162). Unless the Network panel is open, the first add-on call creates DevTools' network log for add-ons and connects it. A `getHAR()` right then returns nothing; the earlier requests, with bodies, arrive about 110 ms later (107 requests, 3 runs), and the same call then returns them all. They aren't replayed through `onRequestFinished`, and requests finishing during that connect are never delivered to it either (it drops events while it has no listener), so only a later `getHAR()` has them.
+- **Backfill is late** (Firefox 162). Unless the Network panel is open, the first add-on call creates DevTools' network log for add-ons and connects it. A `getHAR()` right then returns nothing; the earlier requests, with bodies, arrive about 110 ms later (107 requests, 3 runs), and the same call then returns them all. They aren't replayed through `onRequestFinished`, and requests finishing during that connect are never delivered to it either (it drops events while it has no listener), so only a later `getHAR()` has them. On a slow machine (GitHub's Linux runner, 2027-01-02) a page loaded right after the Transit tab was selected lost its Fetch/XHR requests entirely: 10 s later `getHAR()` listed only its document. Firefox's `toolbox.getNetMonitorAPI()` stores the new log before awaiting its `connect()`, so only its first caller waits for the connection; the panel's `getHAR()` can answer, empty, while it still connects. The guide lists this under "Limitations"; the e2e driver calls `getNetMonitorAPI()` itself, first, before selecting the Transit tab.
 - **Entries:**
   - no `_resourceType`; only `_securityState` and `_priority` are added;
   - request headers carry `Sec-Fetch-Dest`: `empty` for fetch and XHR, `document`, `image` and so on. Firefox sends it only to potentially trustworthy origins: present on `127.0.0.1`, absent on plain http to another host name.
@@ -159,7 +159,7 @@ Built in `src/sources/firefox.ts` ([tasks.md](tasks.md) "Firefox support, step 1
   - requests that never got a response (network error, CORS, cancelled) are listed grayed.
 - **A real page load clears the list; SPA route changes do not** (see "Capture and navigation"), unless **"Keep log"** is on:
   - a toolbar checkbox named, worded, placed and drawn like the Network panel's (after the Search button, between separators; measured in Chrome 154). Off by default, and remembered (see "Privacy");
-  - on: a page load drops nothing. Rows from earlier loads keep their bodies (the panel holds them), so they still open and decode after DevTools has forgotten them. The 1,000-request cap still applies, and Clear still empties the list;
+  - on: a page load drops nothing. Rows from earlier loads keep their bodies (the panel holds them), so they still open and decode after DevTools has forgotten them. The 1,000-request cap still applies, and Clear still empties the list. Requests a page load dropped while it was off don't come back when it's turned on, though DevTools may still list them (the Network panel's own "Keep log", or Firefox's log: "Capture and navigation in Firefox");
   - off: a page load keeps only the new load's requests, even when the Network panel's own "Keep log" is on. The two checkboxes are independent, like the Network and Console panels' own;
   - unchecking it drops nothing by itself; the next page load does, as in the Network panel;
   - no marker between page loads: the Network panel's request table has none either (only its timeline overview marks the loads).
@@ -384,7 +384,7 @@ In place since T18.
   - filter matching;
   - ordering.
 - **UI tests, automated (Puppeteer):**
-  - run the panel UI in a normal Chrome tab with sample HAR data;
+  - run the panel UI in a normal Chrome tab with sample HAR data, or a Firefox tab in Firefox's look (`E2E_BROWSER=firefox`, screenshots named `in-firefox-*`). Puppeteer can't emulate the OS theme over WebDriver BiDi, so in Firefox light and dark come from the panel's `data-theme`, as in real DevTools;
   - click through it: selecting requests, switching views, the path footer, the string viewer;
   - take screenshots in light and dark to check that things are visible and correct.
 
@@ -395,9 +395,10 @@ In place since T18.
   - A local test server serves a page making Transit and non-Transit fetch/XHR calls.
   - The test clicks the Transit tab, then drives and inspects the panel through a CDP session on the panel's own target, with `chrome.devtools.*` available.
   - Passed 8 runs in a row when set up. If it becomes flaky, fix it or fall back to a short manual checklist in `CONTRIBUTING.md`.
+  - **In Firefox** (`E2E_BROWSER=firefox`) the same tests run through a second driver, `e2e/firefox.ts`, behind one interface (`e2e/session.ts`): WebDriver BiDi plus DevTools' own modules in the browser window (see "Capture and navigation in Firefox", "Automation"). Tests of how the panel fits Chrome DevTools only (Esc toggling the Console drawer, the command menu) are skipped there; Firefox toggles its split console only on an Esc the panel prevents, which the shared Esc tests check. CSP violations come from the browser console, which keeps those from panel startup.
 - The real DevTools tests also prove the privacy promise: no CSP violations during normal use, and nothing sent from the panel reaches a server (see "Privacy").
 - Both layers run with `npm run test:e2e` (Vitest, `e2e/*.e2e.ts`). Screenshots go to `e2e/screenshots/` (gitignored) for review.
-- **CI (GitHub Actions, `.github/workflows/ci.yml`):** lint, typecheck, unit and e2e on every push to `main` and every pull request. On Linux, e2e runs under `xvfb-run` because the DevTools tests need a headed browser. Screenshots are uploaded as a workflow artifact. An `edge` job runs the real-DevTools tests again in the Microsoft Edge (stable) that the runner image ships, and uploads its own screenshots, including the real DevTools window in light and dark (`devtools-<browser>-{light,dark}.png`, named after the product the browser reports). On `main`, a `release` job follows (see "Releases").
+- **CI (GitHub Actions, `.github/workflows/ci.yml`):** lint, typecheck, unit and e2e on every push to `main` and every pull request. On Linux, e2e runs under `xvfb-run` because the DevTools tests need a headed browser. Screenshots are uploaded as a workflow artifact. An `edge` job runs the real-DevTools tests again in the Microsoft Edge (stable) that the runner image ships, and uploads its own screenshots, including the real DevTools window in light and dark (`devtools-<browser>-{light,dark}.png`, named after the product the browser reports). A `firefox` job runs both layers in Firefox (stable, from Puppeteer's cache) with its own screenshots. On `main`, a `release` job follows all three (see "Releases").
 
 ## Known risks
 

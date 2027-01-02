@@ -2,10 +2,11 @@ import { type ChildProcess, execFileSync, spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { type DevtoolsSession, type DevtoolsUi, IN_FIREFOX, type Key, type Modifier, type Point } from "./session.ts";
 
-// The Firefox driver for real-DevTools tests (docs/tasks.md "Firefox support, step 2"). Puppeteer can't reach a
-// Firefox DevTools panel, so this speaks WebDriver BiDi directly and runs code in the browser window itself
-// ("chrome" scope, with system access), where DevTools' own modules open the toolbox and reach the panel.
+// The Firefox driver for real-DevTools tests (e2e/session.ts). Puppeteer can't reach a Firefox DevTools panel, so
+// this speaks WebDriver BiDi directly and runs code in the browser window itself ("chrome" scope, with system
+// access), where DevTools' own modules open the toolbox and reach the panel.
 
 const ROOT = resolve(import.meta.dirname, "..");
 const DIST_FIREFOX = resolve(ROOT, "dist-firefox");
@@ -16,9 +17,13 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 type Theme = "light" | "dark";
 type Pref = string | number | boolean;
 
-/** The Firefox binary: E2E_FIREFOX, else stable Firefox from Puppeteer's cache (installed on first use). */
-function firefoxExecutable(): string {
-  if (process.env.E2E_FIREFOX) return process.env.E2E_FIREFOX;
+/**
+ * The Firefox binary: E2E_BROWSER if it names one (e2e/session.ts), else stable Firefox from Puppeteer's cache
+ * (installed on first use).
+ */
+export function firefoxExecutable(): string {
+  const chosen = process.env.E2E_BROWSER;
+  if (IN_FIREFOX && chosen && chosen.toLowerCase() !== "firefox") return chosen;
   const cli = resolve(ROOT, "node_modules/.bin/puppeteer");
   const output = execFileSync(cli, ["browsers", "install", "firefox@stable", "--format", "{{path}}"], {
     encoding: "utf8",
@@ -149,6 +154,9 @@ export class Firefox {
         // Code in the browser window, and DevTools' modules there.
         "devtools.chrome.enabled": true,
         "devtools.toolbox.host": "bottom",
+        // Half the window, as Chrome's DevTools docked at the bottom gets; the default 250px leaves the string
+        // viewer no room to grow.
+        "devtools.toolbox.footer.height": 500,
         "devtools.theme": options.theme ?? "light",
         // No first-run pages, default-browser prompts or telemetry notices.
         "browser.shell.checkDefaultBrowser": false,
@@ -168,12 +176,9 @@ export class Firefox {
         "--remote-allow-system-access",
         "--profile",
         profile,
+        // No `--width 1600`: Firefox on Linux opens "1600" as a URL (http://0.0.6.64/). See `resizeTo` below.
         "--no-remote",
         "--new-instance",
-        "--width",
-        "1600",
-        "--height",
-        "1000",
       ],
       { env: { ...process.env, MOZ_REMOTE_ALLOW_SYSTEM_ACCESS: "1" }, stdio: ["ignore", "ignore", "pipe"] },
     );
@@ -191,7 +196,7 @@ export class Firefox {
         "moz:scope": "chrome",
       });
       const tabs = await bidi.send<{ contexts: { context: string }[] }>("browsingContext.getTree");
-      return new Firefox({
+      const browser = new Firefox({
         bidi,
         process: firefox,
         profile,
@@ -199,6 +204,8 @@ export class Firefox {
         tab: (tabs.contexts[0] as { context: string }).context,
         addonId: extension,
       });
+      await browser.evaluateInWindow("window.resizeTo(1600, 1000);");
+      return browser;
     } catch (error) {
       cleanUp();
       throw error;
@@ -273,9 +280,16 @@ export class Firefox {
    * once open, so the page's requests on load are captured. Returns the panel.
    */
   async openPageWithTransitPanel(url: string): Promise<FirefoxPanel> {
+    // The tab starts on about:blank. Loading a new site moves it to a new content process, and on CI DevTools then
+    // missed the page's first requests (spec "Capture and navigation in Firefox"). So the tab is on the site first.
+    await this.navigate(new URL("/blank", url).href);
     await this.evaluateInWindow(`
       const { gDevTools } = require("devtools/client/framework/devtools");
       const toolbox = await gDevTools.showToolboxForTab(gBrowser.selectedTab, { hostType: "bottom" });
+      // Connect DevTools' network log for add-ons first, and wait until it is (spec "Capture and navigation in
+      // Firefox", "Backfill is late"): only the first caller waits, later ones get the log while it still connects,
+      // and on CI the page's requests made meanwhile were never logged.
+      await toolbox.getNetMonitorAPI();
       const deadline = Date.now() + 20000;
       let tool;
       while (!(tool = toolbox.getAdditionalTools().find((t) => t.label === "Transit"))) {
@@ -321,10 +335,9 @@ export class Firefox {
    * Presses a key in the browser window, as a user would: it goes to the focused frame, so a focused panel gets it
    * first, then DevTools' own key handling. `key` is a WebDriver key value ("\uE00C" is Escape).
    */
-  async pressKey(key: string, modifiers: ("Meta" | "Control" | "Shift" | "Alt")[] = []): Promise<void> {
-    const codes = { Meta: "\uE03D", Control: "\uE009", Shift: "\uE008", Alt: "\uE00A" };
-    const down = modifiers.map((m) => ({ type: "keyDown", value: codes[m] }));
-    const up = modifiers.reverse().map((m) => ({ type: "keyUp", value: codes[m] }));
+  async pressKey(key: string, modifiers: Modifier[] = []): Promise<void> {
+    const down = modifiers.map((m) => ({ type: "keyDown", value: KEY_CODES[m] }));
+    const up = [...modifiers].reverse().map((m) => ({ type: "keyUp", value: KEY_CODES[m] }));
     await this.bidi.send("input.performActions", {
       context: this.window,
       actions: [
@@ -335,6 +348,35 @@ export class Firefox {
         },
       ],
     });
+  }
+
+  /** Where the panel's frame sits in the browser window, to turn panel coordinates into real mouse positions. */
+  async panelFrameOrigin(): Promise<Point> {
+    return this.evaluateInWindow(`
+      const { gDevTools } = require("devtools/client/framework/devtools");
+      const toolbox = gDevTools.getToolboxForTab(gBrowser.selectedTab);
+      const frame = [...toolbox.doc.querySelectorAll("iframe")].find((f) => f.id.includes("webext-devtools-panel"));
+      const { p1 } = frame.contentDocument.querySelector("browser").getBoxQuads({ relativeTo: document })[0];
+      return { x: p1.x, y: p1.y };
+    `);
+  }
+
+  /** Runs WebDriver pointer actions (a mouse) in the browser window, at coordinates in the window. */
+  async pointer(actions: Record<string, unknown>[]): Promise<void> {
+    await this.bidi.send("input.performActions", {
+      context: this.window,
+      actions: [{ type: "pointer", id: "mouse", parameters: { pointerType: "mouse" }, actions }],
+    });
+  }
+
+  /** The Toolbox's split console, and whether the browser's find bar is open. */
+  async devtoolsUi(): Promise<DevtoolsUi> {
+    return this.evaluateInWindow(`
+      const { gDevTools } = require("devtools/client/framework/devtools");
+      const toolbox = gDevTools.getToolboxForTab(gBrowser.selectedTab);
+      const findbar = gBrowser.getCachedFindBar();
+      return { searchBar: !!findbar && !findbar.hidden, drawer: toolbox.splitConsole, commandMenu: false };
+    `);
   }
 
   /** Saves a screenshot of the whole browser window, DevTools included, to e2e/screenshots/. */
@@ -358,6 +400,131 @@ export class Firefox {
         .filter((m) => m instanceof Ci.nsIScriptError && m.category.startsWith("CSP"))
         .map((m) => m.errorMessage);
     `);
+  }
+}
+
+/** WebDriver key values for the keys e2e/session.ts names. */
+const KEY_CODES: Record<string, string> = {
+  Meta: "\uE03D",
+  Control: "\uE009",
+  Shift: "\uE008",
+  Alt: "\uE00A",
+  Enter: "\uE007",
+  Escape: "\uE00C",
+  Backspace: "\uE003",
+  ArrowRight: "\uE014",
+};
+
+const webdriverKey = (key: Key): string => {
+  const code = KEY_CODES[key];
+  if (code) return code;
+  if ([...key].length !== 1) throw new Error(`No WebDriver key value for ${key}`);
+  return key;
+};
+
+/** The Firefox driver behind e2e/session.ts. */
+export class FirefoxSession implements DevtoolsSession {
+  readonly name = "firefox";
+  readonly panel: FirefoxPanel;
+  private readonly firefox: Firefox;
+
+  private constructor(firefox: Firefox, panel: FirefoxPanel) {
+    this.firefox = firefox;
+    this.panel = panel;
+  }
+
+  static async open(url: string): Promise<FirefoxSession> {
+    const firefox = await Firefox.launch();
+    try {
+      return new FirefoxSession(firefox, await firefox.openPageWithTransitPanel(url));
+    } catch (error) {
+      await firefox.close();
+      throw error;
+    }
+  }
+
+  evaluateInPage<T>(expression: string): Promise<T> {
+    return this.firefox.evaluateInPage(expression);
+  }
+
+  reload(): Promise<void> {
+    return this.firefox.reload();
+  }
+
+  focusPanel(): Promise<void> {
+    return this.firefox.focusPanel();
+  }
+
+  /** Focuses the panel first: keys sent to the window reach it only then (e2e/AGENTS.md). */
+  async press(...keys: Key[]): Promise<void> {
+    await this.firefox.focusPanel();
+    await this.firefox.pressKey(webdriverKey(keys.at(-1) as Key), keys.slice(0, -1) as Modifier[]);
+  }
+
+  async type(text: string): Promise<void> {
+    await this.firefox.focusPanel();
+    for (const char of text) await this.firefox.pressKey(char);
+  }
+
+  async click(point: Point, options: { count?: number } = {}): Promise<void> {
+    const at = await this.inWindow(point);
+    const clicks = Array.from({ length: options.count ?? 1 }, () => [
+      { type: "pointerDown", button: 0 },
+      { type: "pointerUp", button: 0 },
+    ]).flat();
+    await this.firefox.pointer([{ type: "pointerMove", ...at }, ...clicks]);
+  }
+
+  async drag(from: Point, to: Point): Promise<void> {
+    const start = await this.inWindow(from);
+    const end = await this.inWindow(to);
+    const steps = Array.from({ length: 5 }, (_, i) => ({
+      type: "pointerMove",
+      x: Math.round(start.x + ((end.x - start.x) * (i + 1)) / 5),
+      y: Math.round(start.y + ((end.y - start.y) * (i + 1)) / 5),
+      duration: 20,
+    }));
+    await this.firefox.pointer([
+      { type: "pointerMove", ...start },
+      { type: "pointerDown", button: 0 },
+      ...steps,
+      { type: "pointerUp", button: 0 },
+    ]);
+  }
+
+  /** WebDriver pointer positions are whole CSS pixels of the browser window. */
+  private async inWindow(point: Point): Promise<Point> {
+    const origin = await this.firefox.panelFrameOrigin();
+    return { x: Math.round(origin.x + point.x), y: Math.round(origin.y + point.y) };
+  }
+
+  devtoolsUi(): Promise<DevtoolsUi> {
+    return this.firefox.devtoolsUi();
+  }
+
+  /** The Network panel's "Persist Logs", a pref (its settings menu sets the same). */
+  setNetworkKeepLog(on: boolean): Promise<void> {
+    return this.firefox.setPref("devtools.netmonitor.persistlog", on);
+  }
+
+  /** DevTools' theme pref switches it live; the panel follows through `onThemeChanged`. */
+  async setTheme(theme: Theme | undefined): Promise<void> {
+    const value = theme ?? "light";
+    await this.firefox.setPref("devtools.theme", value);
+    await this.panel.waitFor<string>(`document.documentElement.dataset.theme ?? ""`, (set) => set === value);
+    await sleep(300);
+  }
+
+  async screenshot(file: string): Promise<void> {
+    await this.firefox.screenshot(file);
+  }
+
+  cspViolations(): Promise<string[]> {
+    return this.firefox.cspViolations();
+  }
+
+  close(): Promise<void> {
+    return this.firefox.close();
   }
 }
 
@@ -397,21 +564,35 @@ export class FirefoxPanel {
   }
 
   async evaluate<T>(expression: string): Promise<T> {
+    // Errors are caught in the panel: a rejected promise comes back only as `topLevelAwaitRejected`, with no message.
+    const inPanel = `(async () => {
+      try {
+        return JSON.stringify({ value: await (${expression}) });
+      } catch (error) {
+        // Firefox's stack has no message: both.
+        return JSON.stringify({ error: String(error) + (error?.stack ? "\\n" + error.stack : "") });
+      }
+    })()`;
     const result = await this.firefox.evaluateInWindow<{ value?: string; exception?: string }>(`
       const { commands, target } = globalThis.__transitPages[${JSON.stringify(this.page)}];
       // \`mapped.await\`: the server awaits the returned promise. Wrapping top-level await in an async function is
       // the client's job, as the console does.
-      const response = await commands.scriptCommand.execute(
-        ${JSON.stringify(`(async () => JSON.stringify(await (${expression})) ?? "null")()`)},
-        { selectedTargetFront: target, mapped: { await: true } },
-      );
+      const response = await commands.scriptCommand.execute(${JSON.stringify(inPanel)}, {
+        selectedTargetFront: target,
+        mapped: { await: true },
+      });
       if (response.exceptionMessage) return { exception: String(response.exceptionMessage) };
       const value = response.result;
+      if (typeof value !== "string" && value?.typeName !== "longstractor") {
+        return { exception: "no result: " + JSON.stringify(Object.keys(response)) };
+      }
       // Long strings come back as a front to read from.
-      return { value: value?.typeName === "longstractor" ? await value.string() : value };
+      return { value: typeof value === "string" ? value : await value.string() };
     `);
     if (result.exception !== undefined) throw new Error(`In the panel: ${result.exception}`);
-    return JSON.parse(result.value as string) as T;
+    const envelope = JSON.parse(result.value as string) as { value?: T; error?: string };
+    if (envelope.error !== undefined) throw new Error(`In the panel: ${envelope.error}`);
+    return (envelope.value ?? null) as T;
   }
 
   /** Polls until the panel's visible text contains `text`. */

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { printEdn } from "../edn/print";
-import { decodeTransit } from "./decode";
+import { decodeTransit, jsonErrorPosition } from "./decode";
 
 /** Decodes Transit and prints it as EDN; fails the test on decode errors. */
 function edn(transit: string): string {
@@ -49,6 +49,20 @@ describe("problems", () => {
     const result = decodeTransit('["^ ","~:a",1,"~:b",[1,2');
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.position).toBe(24);
+  });
+
+  it("reads the position from V8's and Firefox's JSON.parse messages", () => {
+    const text = "[1,\n2 x]";
+    expect(
+      jsonErrorPosition("Expected ',' or ']' after array element in JSON at position 6 (line 2 column 3)", text),
+    ).toBe(6);
+    expect(
+      jsonErrorPosition(
+        "JSON.parse: expected ',' or ']' after array element at line 2 column 3 of the JSON data",
+        text,
+      ),
+    ).toBe(6);
+    expect(jsonErrorPosition("Unexpected end of input", text)).toBeUndefined();
   });
 
   it("marks unknown tags", () => {

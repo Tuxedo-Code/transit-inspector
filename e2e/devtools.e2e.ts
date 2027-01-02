@@ -1,65 +1,47 @@
-// The extension in real DevTools, against e2e/test-server.ts. Opens a visible Chrome window.
-import { mkdirSync } from "node:fs";
-import { join, resolve } from "node:path";
-import type { Browser, Page } from "puppeteer";
+// The extension in real DevTools, against e2e/test-server.ts. Opens a visible browser window: Chrome for Testing,
+// or the browser E2E_BROWSER names (another Chromium browser, or Firefox: see e2e/session.ts).
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import {
-  devtoolsUi,
-  launchWithExtension,
-  MOD,
-  openPageWithTransitPanel,
-  type Panel,
-  pressShortcut,
-  SETUP_TIMEOUT_MS,
-  setNetworkKeepLog,
-  showDevtoolsTab,
-} from "./devtools";
+import { SETUP_TIMEOUT_MS } from "./devtools";
+import { type DevtoolsSession, IN_FIREFOX, MOD, openDevtoolsSession, type PanelHandle, type Point } from "./session";
 import { IN_FLIGHT_MS, startTestServer, type TestServer, TRANSIT_BODY } from "./test-server";
 
 let server: TestServer;
-let browser: Browser;
-let closeBrowser: () => Promise<void>;
-let page: Page;
-let devtools: Page;
-let panel: Panel;
+let session: DevtoolsSession;
+let panel: PanelHandle;
 
-const SCREENSHOTS = resolve(import.meta.dirname, "screenshots");
 const ROW_NAMES = `[...document.querySelectorAll(".request-list tbody tr")].map((tr) => tr.cells[0].textContent)`;
 const sameList = (expected: string[]) => (names: string[]) => JSON.stringify(names) === JSON.stringify(expected);
 const ON_LOAD = ["transit", "transit-as-json", "plain", "echo"];
 
-/** Where the panel's frame sits in the DevTools window, to turn panel coordinates into real mouse positions. */
-async function panelFrameOrigin(): Promise<{ x: number; y: number }> {
-  const frame = await devtools.evaluate(() => {
-    const find = (root: Document | ShadowRoot): HTMLIFrameElement | null => {
-      for (const el of root.querySelectorAll("iframe")) if (el.src.endsWith("/panel.html")) return el;
-      for (const el of root.querySelectorAll("*")) {
-        const found = el.shadowRoot && find(el.shadowRoot);
-        if (found) return found;
-      }
-      return null;
-    };
-    const rect = find(document)?.getBoundingClientRect();
-    return rect && { x: rect.x, y: rect.y };
-  });
-  if (!frame) throw new Error("No Transit panel frame in DevTools");
-  return frame;
-}
+/** The center of the first element matching `selector`, in the panel's coordinates. */
+const centerOf = (selector: string) =>
+  panel.evaluate<Point>(`(() => {
+    const { x, y, width, height } = document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect();
+    return { x: x + width / 2, y: y + height / 2 };
+  })()`);
 
 beforeAll(async () => {
   server = await startTestServer();
-  ({ browser, close: closeBrowser } = await launchWithExtension());
-  ({ page, devtools, panel } = await openPageWithTransitPanel(browser, server.url));
+  session = await openDevtoolsSession(server.url);
+  panel = session.panel;
 }, SETUP_TIMEOUT_MS);
 
 afterAll(async () => {
-  await closeBrowser?.();
+  await session?.close();
   await server?.close();
 });
 
 describe("the Transit panel in real DevTools", () => {
   it("lists Fetch/XHR requests made before it was opened, in start order", async () => {
-    await panel.waitFor(ROW_NAMES, sameList(ON_LOAD));
+    await panel.waitFor(ROW_NAMES, sameList(ON_LOAD), 10_000).catch(async (error: Error) => {
+      // Say whether DevTools recorded them at all, so a CI failure can be diagnosed from its log.
+      const logged = await panel.evaluate<string[]>(
+        `new Promise((resolve) => chrome.devtools.network.getHAR((log) => resolve(log.entries.map((e) => e.request.url))))`,
+      );
+      throw new Error(
+        `${error.message}. DevTools' log now: ${JSON.stringify(logged)}; the server got: ${JSON.stringify(server.requests)}`,
+      );
+    });
   });
 
   it("grays out non-Transit requests", async () => {
@@ -80,17 +62,14 @@ describe("the Transit panel in real DevTools", () => {
     expect(edn).toContain(':tags #{"a" "b"}');
   });
 
-  // Not compared to anything: these show how the panel sits in this browser's own DevTools theme (CI runs Edge too).
+  // Not compared to anything: these show how the panel sits in this browser's own DevTools theme (CI runs Edge and
+  // Firefox too).
   it("takes screenshots of the real DevTools window in light and dark", async () => {
-    const name = (await browser.version()).replace(/\/.*/, "").toLowerCase();
-    mkdirSync(SCREENSHOTS, { recursive: true });
-    for (const value of ["light", "dark"]) {
-      await devtools.emulateMediaFeatures([{ name: "prefers-color-scheme", value }]);
-      await panel.waitFor<string>(`matchMedia("(prefers-color-scheme: ${value})").matches`, Boolean);
-      await new Promise((r) => setTimeout(r, 300));
-      await devtools.screenshot({ path: join(SCREENSHOTS, `devtools-${name}-${value}.png`) });
+    for (const theme of ["light", "dark"] as const) {
+      await session.setTheme(theme);
+      await session.screenshot(`devtools-${session.name}-${theme}.png`);
     }
-    await devtools.emulateMediaFeatures();
+    await session.setTheme(undefined);
   });
 
   it("shows the path at the cursor and copies it", async () => {
@@ -105,7 +84,9 @@ describe("the Transit panel in real DevTools", () => {
       (path) => path === "[:user/id]",
     );
     expect(await panel.evaluate<string>(`document.querySelector(".path-footer button").textContent`)).toBe("Copy path");
-    await panel.evaluate(`document.querySelector(".path-footer button").click()`);
+    // With a real key: Firefox lets a page write to the clipboard only on real user activation.
+    await panel.evaluate(`document.querySelector(".path-footer button").focus()`);
+    await session.press("Enter");
     await panel.waitFor<string>(
       `document.querySelector(".path-footer button").textContent`,
       (label) => label === "Copied",
@@ -119,8 +100,9 @@ describe("the Transit panel in real DevTools", () => {
       view.focus();
     })()`);
     // Keys reach the panel only once its frame has focus.
+    await session.focusPanel();
     await panel.waitFor<boolean>(`document.hasFocus() && !!document.activeElement?.matches(".cm-content")`, Boolean);
-    await pressShortcut(devtools, "Enter");
+    await session.press("Enter");
     const text = await panel.waitFor<string>(
       `document.querySelector(".string-viewer .cm-content")?.textContent ?? ""`,
       (content) => content !== "",
@@ -130,16 +112,9 @@ describe("the Transit panel in real DevTools", () => {
     // Resizes by dragging its top border with the real mouse.
     const viewerHeight = `document.querySelector(".string-viewer").getBoundingClientRect().height`;
     const before = await panel.evaluate<number>(viewerHeight);
-    const splitter = await panel.evaluate<{ x: number; y: number }>(`(() => {
-      const { x, y, width, height } = document.querySelector(".splitter[aria-orientation=horizontal]").getBoundingClientRect();
-      return { x: x + width / 2, y: y + height / 2 };
-    })()`);
-    const frame = await panelFrameOrigin();
+    const splitter = await centerOf(".splitter[aria-orientation=horizontal]");
     // DevTools docked at the bottom leaves the pane short, so a small drag; heights are rounded to whole pixels.
-    await devtools.mouse.move(frame.x + splitter.x, frame.y + splitter.y);
-    await devtools.mouse.down();
-    await devtools.mouse.move(frame.x + splitter.x, frame.y + splitter.y - 20, { steps: 5 });
-    await devtools.mouse.up();
+    await session.drag(splitter, { x: splitter.x, y: splitter.y - 20 });
     await panel.waitFor<number>(viewerHeight, (height) => Math.abs(height - (before + 20)) <= 1);
 
     await panel.evaluate(`document.querySelector("button[aria-label='Close string']").click()`);
@@ -148,15 +123,14 @@ describe("the Transit panel in real DevTools", () => {
 
   it("selects a whole form by double-clicking its bracket", async () => {
     // The set's `{`, in the panel's coordinates, read from CodeMirror's view (linked from its DOM).
-    const inPanel = await panel.evaluate<{ x: number; y: number }>(`(() => {
+    const bracket = await panel.evaluate<Point>(`(() => {
       const { view } = document.querySelector(".pane .cm-content").cmTile.root;
       const offset = view.state.doc.toString().indexOf("#{") + 1;
       const start = view.coordsAtPos(offset, 1);
       const end = view.coordsAtPos(offset + 1, -1);
       return { x: (start.left + end.right) / 2, y: (start.top + start.bottom) / 2 };
     })()`);
-    const frame = await panelFrameOrigin();
-    await devtools.mouse.click(frame.x + inPanel.x, frame.y + inPanel.y, { count: 2 });
+    await session.click(bracket, { count: 2 });
     await panel.waitFor<string>(
       `(() => { const { state } = document.querySelector(".pane .cm-content").cmTile.root.view;
         return state.sliceDoc(state.selection.main.from, state.selection.main.to); })()`,
@@ -178,30 +152,30 @@ describe("the Transit panel in real DevTools", () => {
 
     it("in the editor opens only the editor's search", async () => {
       await panel.evaluate(`document.querySelector(".cm-content").focus()`);
-      await pressShortcut(devtools, MOD, "f");
+      await session.press(MOD, "f");
       await panel.waitFor<boolean>(CM_SEARCH_FOCUSED, Boolean);
       await settle();
-      expect(await devtoolsUi(devtools)).toMatchObject({ searchBar: false });
+      expect(await session.devtoolsUi()).toMatchObject({ searchBar: false });
       expect(await panel.evaluate<boolean>(CM_SEARCH_FOCUSED)).toBe(true);
     });
 
     it("Esc closes the editor's search without toggling the Console drawer", async () => {
-      await pressShortcut(devtools, "Escape");
+      await session.press("Escape");
       await panel.waitFor<boolean>(CM_SEARCH_OPEN, (open) => !open);
       await settle();
-      expect(await devtoolsUi(devtools)).toMatchObject({ drawer: false });
+      expect(await session.devtoolsUi()).toMatchObject({ drawer: false });
     });
 
     it("elsewhere in the panel opens the Search pane, which searches every request", async () => {
       await blurPanel();
-      await pressShortcut(devtools, MOD, "f");
+      await session.press(MOD, "f");
       await panel.waitFor<boolean>(SEARCH_FOCUSED, Boolean);
       await settle();
-      expect(await devtoolsUi(devtools)).toMatchObject({ searchBar: false });
+      expect(await session.devtoolsUi()).toMatchObject({ searchBar: false });
       expect(await panel.evaluate<boolean>(CM_SEARCH_OPEN)).toBe(false);
 
-      await devtools.keyboard.type(":user/id");
-      await devtools.keyboard.press("Enter");
+      await session.type(":user/id");
+      await session.press("Enter");
       const summary = await panel.waitFor<string>(
         `document.querySelector(".search-summary")?.textContent ?? ""`,
         (text) => text.startsWith("Search finished."),
@@ -223,52 +197,49 @@ describe("the Transit panel in real DevTools", () => {
     it("with no request open opens the Search pane too", async () => {
       await panel.evaluate(`document.querySelector(".detail button[aria-label=Close]").click()`);
       await blurPanel();
-      await pressShortcut(devtools, MOD, "f");
+      await session.press(MOD, "f");
       await panel.waitFor<boolean>(SEARCH_FOCUSED, Boolean);
       await settle();
-      expect(await devtoolsUi(devtools)).toMatchObject({ searchBar: false });
+      expect(await session.devtoolsUi()).toMatchObject({ searchBar: false });
       await panel.evaluate(`document.querySelector("button[aria-label='Close search']").click()`);
     });
 
-    it("leaves DevTools shortcuts the panel doesn't use to DevTools", async () => {
+    // Chromium only: Firefox DevTools does nothing with an Esc the panel leaves alone, and has no command menu
+    // (spec "Capture and navigation in Firefox", "Keys").
+    it.skipIf(IN_FIREFOX)("leaves DevTools shortcuts the panel doesn't use to DevTools", async () => {
       await blurPanel();
-      await pressShortcut(devtools, "Escape");
-      await vi.waitFor(async () => expect(await devtoolsUi(devtools)).toMatchObject({ drawer: true }));
-      await pressShortcut(devtools, "Escape");
-      await vi.waitFor(async () => expect(await devtoolsUi(devtools)).toMatchObject({ drawer: false }));
+      await session.press("Escape");
+      await vi.waitFor(async () => expect(await session.devtoolsUi()).toMatchObject({ drawer: true }));
+      await session.press("Escape");
+      await vi.waitFor(async () => expect(await session.devtoolsUi()).toMatchObject({ drawer: false }));
       await blurPanel();
-      await pressShortcut(devtools, MOD, "Shift", "p");
-      await vi.waitFor(async () => expect(await devtoolsUi(devtools)).toMatchObject({ commandMenu: true }));
-      await pressShortcut(devtools, "Escape");
-      await vi.waitFor(async () => expect(await devtoolsUi(devtools)).toMatchObject({ commandMenu: false }));
+      await session.press(MOD, "Shift", "p");
+      await vi.waitFor(async () => expect(await session.devtoolsUi()).toMatchObject({ commandMenu: true }));
+      await session.press("Escape");
+      await vi.waitFor(async () => expect(await session.devtoolsUi()).toMatchObject({ commandMenu: false }));
     });
   });
 
   it("opens the keyboard shortcuts from the ? button; Esc closes them without toggling the Console drawer", async () => {
     const OPEN = `document.querySelector(".shortcuts").matches(":popover-open")`;
-    const button = await panel.evaluate<{ x: number; y: number }>(`(() => {
-      const rect = document.querySelector("button[aria-label='Keyboard shortcuts']").getBoundingClientRect();
-      return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
-    })()`);
-    const frame = await panelFrameOrigin();
-    await devtools.mouse.click(frame.x + button.x, frame.y + button.y);
+    await session.click(await centerOf("button[aria-label='Keyboard shortcuts']"));
     await panel.waitFor<boolean>(OPEN, Boolean);
-    await pressShortcut(devtools, "Escape");
+    await session.press("Escape");
     await panel.waitFor<boolean>(OPEN, (open) => !open);
     await new Promise((r) => setTimeout(r, 500));
-    expect(await devtoolsUi(devtools)).toMatchObject({ drawer: false });
+    expect(await session.devtoolsUi()).toMatchObject({ drawer: false });
   });
 
   it("keeps the list across an SPA route change and adds new requests", async () => {
-    await page.evaluate(() => (window as unknown as { spa: () => void }).spa());
-    await page.evaluate(() => (window as unknown as { later: () => Promise<unknown> }).later());
+    await session.evaluateInPage("window.spa()");
+    await session.evaluateInPage("window.later()");
     await panel.waitFor(ROW_NAMES, sameList([...ON_LOAD, "later"]));
   });
 
   it("shows requests in flight during an SPA route change with their final status, size and time", async () => {
     await panel.evaluate(`document.querySelector(".detail button[aria-label=Close]")?.click()`);
-    await page.evaluate(() => (window as unknown as { spaThenSlow: () => Promise<unknown> }).spaThenSlow());
-    await page.evaluate(() => (window as unknown as { dripThenSpa: () => Promise<unknown> }).dripThenSpa());
+    await session.evaluateInPage("window.spaThenSlow()");
+    await session.evaluateInPage("window.dripThenSpa()");
     // Rows read from DevTools' log while these were in flight said "(failed)" (slow) and had a partial size (drip).
     const cells = `[...document.querySelectorAll(".request-list tbody tr")]
       .filter((tr) => ["slow", "drip"].includes(tr.cells[0].textContent))
@@ -299,7 +270,7 @@ describe("the Transit panel in real DevTools", () => {
   });
 
   it("clears the list on a real page load", async () => {
-    await page.reload();
+    await session.reload();
     // Requests started within the same millisecond may swap places here (they arrive in finish order
     // before DevTools' own log is re-read), so compare membership; start order is covered above.
     const sorted = [...ON_LOAD].sort();
@@ -310,7 +281,7 @@ describe("the Transit panel in real DevTools", () => {
 
   it("keeps the earlier page load with Keep log on, and its requests still open and decode", async () => {
     await panel.evaluate(`document.querySelector(".checkbox input").click()`);
-    await page.reload();
+    await session.reload();
     const twice = [...ON_LOAD, ...ON_LOAD].sort();
     await panel.waitFor<string[]>(ROW_NAMES, (names) => sameList(twice)([...names].sort()));
     // The first "transit" row is the earlier load's (rows are in start order); DevTools itself no longer has it.
@@ -325,28 +296,25 @@ describe("the Transit panel in real DevTools", () => {
 
   it("with Keep log off, clears on a page load even when the Network panel keeps its log", async () => {
     await panel.evaluate(`document.querySelector(".checkbox input").click()`);
-    await showDevtoolsTab(devtools, "Network");
-    await vi.waitFor(() => setNetworkKeepLog(devtools, true), { timeout: 5_000 });
-    await showDevtoolsTab(devtools, "Transit");
+    await session.setNetworkKeepLog(true);
     try {
-      await page.reload();
+      await session.reload();
       const sorted = [...ON_LOAD].sort();
       await panel.waitFor<string[]>(ROW_NAMES, (names) => sameList(sorted)([...names].sort()));
       // DevTools' own log does keep the earlier load, so the panel left it out itself.
-      const pages = await panel.evaluate<number>(
-        "new Promise((resolve) => chrome.devtools.network.getHAR((log) => resolve(log.pages.length)))",
+      const transitCalls = await panel.evaluate<number>(
+        `new Promise((resolve) => chrome.devtools.network.getHAR((log) =>
+          resolve(log.entries.filter((e) => e.request.url.endsWith("/api/transit")).length)))`,
       );
-      expect(pages).toBeGreaterThan(1);
+      expect(transitCalls).toBeGreaterThan(1);
     } finally {
-      await showDevtoolsTab(devtools, "Network");
-      await setNetworkKeepLog(devtools, false);
-      await showDevtoolsTab(devtools, "Transit");
+      await session.setNetworkKeepLog(false);
     }
   });
 
   // After the tests above, so everything they did ran under the CSP.
-  it("runs with no CSP violations", () => {
-    expect(panel.cspIssues).toEqual([]);
+  it("runs with no CSP violations", async () => {
+    expect(await session.cspViolations()).toEqual([]);
   });
 
   it("can't send anything to a server (docs/spec.md 'Privacy')", async () => {
@@ -386,11 +354,11 @@ describe("the Transit panel in real DevTools", () => {
 
     // Each attempt is reported as blocked by the CSP: proof it was the CSP, not some other failure.
     const kinds = ["fetch", "xhr", "beacon", "ws", "img", "import", "css-url"];
-    const blocked = () => {
-      const found = panel.cspIssues.map((issue) => issue.blockedURL?.match(/\/leak\/([\w-]+)/)?.[1]);
+    const blocked = async () => {
+      const found = (await session.cspViolations()).map((line) => line.match(/\/leak\/([\w-]+)/)?.[1]);
       return [...new Set(found.filter((kind) => kind !== undefined))].sort();
     };
-    await vi.waitFor(() => expect(blocked()).toEqual([...kinds].sort()), { timeout: 5_000 });
+    await vi.waitFor(async () => expect(await blocked()).toEqual([...kinds].sort()), { timeout: 5_000 });
     await panel.evaluate(`document.querySelectorAll(".leak-probe").forEach((style) => style.remove())`);
     expect(server.requests.filter((path) => path.startsWith("/leak/"))).toEqual([]);
   });

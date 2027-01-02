@@ -479,10 +479,10 @@ From spec "Later". Not to be started until v1 is done:
        - `npm run package` makes both zips. Release asset names must not collide: the `store` job (PR #35) downloads `transit-inspector-*.zip` into one file, and a Firefox zip on the same release would match too. Keep the Chrome zip's name and narrow that pattern to the exact `transit-inspector-$VERSION.zip`. Name the new zip `transit-inspector-firefox-<version>.zip`.
        - Change spec "Privacy" first. The manifest pin gets a second exact allowlist for the Firefox manifest. It checks the CSP string and `data_collection_permissions: {"required": ["none"]}` exactly, so the data declaration is pinned too.
        - The tripwire in [build/privacy.ts](../build/privacy.ts) also catches the `browser.*` spellings (`browser.tabs`, `browser.runtime`, ...).
-    8. **Docs:** spec ("Supported browsers", "Capture and navigation", "Request capture rules", "Look and feel", "Privacy", "Stack and tooling") and guide "Limitations". README, PRIVACY.md and the AMO listing change in step 2, when Firefox ships.
+    8. **Docs:** spec ("Supported browsers", "Capture and navigation", "Request capture rules", "Look and feel", "Privacy", "Stack and tooling") and guide "Limitations". README, PRIVACY.md and the AMO listing change in step 3, when Firefox ships.
   - Progress (2027-01-02):
     - Build (7) done: `dist-firefox/`, gecko id `transit-inspector@tuxedocode.dk` (maintainer to confirm before the first AMO upload: it is permanent then), Firefox manifest pin, `browser.*` in the tripwire. `web-ext lint`: 0 errors; warnings are transit-js's dead `eval`s, one `innerHTML` in a dependency, and Android's minimum version for `data_collection_permissions` (142): leave Android unticked on AMO.
-    - Firefox driver: `e2e/firefox.ts` (`Firefox.launch`, `openPageWithTransitPanel`, `FirefoxPanel.evaluate`/`waitFor`, `pressKey`, `focusPanel`, `setPref`, `cspViolations`, `screenshot`). Gotchas in `e2e/AGENTS.md`. Stable Firefox from Puppeteer's cache, or `E2E_FIREFOX`.
+    - Firefox driver: `e2e/firefox.ts` (`Firefox.launch`, `openPageWithTransitPanel`, `FirefoxPanel.evaluate`/`waitFor`, `pressKey`, `focusPanel`, `setPref`, `cspViolations`, `screenshot`). Gotchas in `e2e/AGENTS.md`. Stable Firefox from Puppeteer's cache, or `E2E_BROWSER` set to a Firefox executable (step 2).
     - The three checks left from the spike are done (spec "Capture and navigation in Firefox", "Keys", "Clipboard", "CSP"). Fixed since: an Esc the panel handles no longer toggles Firefox's split console (the shortcuts popover, CodeMirror's find bar); checked in real Firefox.
     - Fixtures (1): `node e2e/record-firefox-fixtures.ts [scenario...]` (after `npm run build`); each event has its arrival time `at`. The `backfill` scenario records in `devtools.html`, so the recorder is the first subscriber.
     - Filter (2) and capture (3) done: `isFetchOrXhr`, `documentKind` in `src/har.ts`, `src/sources/firefox.ts`, replay tests in `src/sources/firefox.test.ts`. Real Firefox: load, pushState, reload and backfill correct 5 runs in a row; Chromium e2e unchanged (Chrome 72/72, Brave 20/20). Two changes to the plan above, both in the spec: the page-load boundary is the document request, not `log.pages` (its start stays the first load's with Persist Logs, and it's empty after a reload); and backfill reads `getHAR()` four times, since the first answer can be empty. The source is picked from `location.protocol` (`src/browser.ts`), because what `onNavigated` means can't be seen from an entry.
@@ -507,9 +507,9 @@ From spec "Later". Not to be started until v1 is done:
     - a manual checklist passes in real Firefox, light and dark (including a live theme change): rows listed, Transit decoded, failures, reload, `pushState`, the Keep log equivalent, copy path, string viewer, search, shortcuts popover, a 2 MB body;
     - screenshots of the Firefox palette look native next to Firefox's Network panel;
     - nothing is published for Firefox.
-- [ ] Firefox support, step 2: automated Firefox tests, then the first release
+- [~] Firefox support, step 2: automated Firefox tests
   - Depends on: step 1.
-  - Why: the Firefox-only code (the filter, failures, navigation) is only covered by real-DevTools tests, and Firefox ships only once they run in CI, like Chrome, Brave and Edge.
+  - Why: the Firefox-only code (the filter, failures, navigation) is only covered by real-DevTools tests, and Firefox ships (step 3) only once they run in CI, like Chrome, Brave and Edge.
   - How:
     1. **Feasibility: done** (2027-01-02, during step 1's spike). A throwaway script opened Firefox DevTools, selected the Transit tab and read the real panel's rows, 5 runs in a row, about 1.2 s each. How: spec "Capture and navigation in Firefox", "Automation".
        - The spike spoke WebDriver BiDi directly over Node's built-in `WebSocket`, with no new dependency.
@@ -541,7 +541,25 @@ From spec "Later". Not to be started until v1 is done:
     6. **CI:**
        - A `firefox` job like `edge`, with Firefox from `npx puppeteer browsers install firefox` and its own screenshots artifact.
        - `release` then needs `[check, edge, firefox]`.
-    7. **Release to AMO** (spec "Releases"):
+    7. **Docs:**
+       - spec "Testing";
+       - CONTRIBUTING.md "Commands";
+       - [e2e/AGENTS.md](../e2e/AGENTS.md): the Firefox driver's gotchas.
+  - Progress (2027-01-02):
+    - One suite, two drivers (2), browser-specific tests (3), CSP proof (4): `e2e/session.ts` (`DevtoolsSession`, `openDevtoolsSession`, `IN_FIREFOX`), `ChromiumSession` in `e2e/devtools.ts`, `FirefoxSession` in `e2e/firefox.ts`. Only "leaves DevTools shortcuts the panel doesn't use to DevTools" is Chromium-only. Firefox reports all seven leak kinds as CSP violations, and nothing reaches the server.
+    - UI suite in Firefox (5): Firefox's look, `in-firefox-*` screenshots; gotchas in e2e/AGENTS.md.
+    - CI (6): a `firefox` job; `release` needs it.
+    - Found and fixed on the way: with Keep log turned on, a page load brought back requests an earlier load had dropped (Chrome too, with the Network panel's Keep log on: a `fix:`); Firefox's JSON error positions and regex errors weren't read, so the raw body marked no error; no focus ring on Keep log in Firefox's look.
+  - Done when:
+    - Firefox UI and real-DevTools e2e pass 5 runs in a row locally and in CI;
+    - Chromium runs are unchanged;
+    - Firefox screenshots in light and dark look native;
+    - nothing is published for Firefox.
+- [ ] Firefox support, step 3: the first release, on AMO
+  - Depends on: step 2.
+  - Split from step 2 on 2027-01-02, so the tests don't wait on the release setup.
+  - How:
+    1. **Release to AMO** (spec "Releases"):
        - One-time setup by the maintainer:
          - an AMO developer account;
          - the first upload by hand from a release's Firefox zip and its source, which also reserves the gecko id (`transit-inspector@tuxedocode.dk` in `build/manifest.ts`: confirm it first, it is permanent then). Leave Firefox for Android unticked: it has no DevTools, and `web-ext lint` warns that Android needs 142 for `data_collection_permissions`;
@@ -555,18 +573,13 @@ From spec "Later". Not to be started until v1 is done:
        - Before the release attaches the Firefox zip (`transit-inspector-firefox-<version>.zip`), narrow the `store` job's download pattern `transit-inspector-*.zip` to the exact `transit-inspector-$VERSION.zip`, or it matches both zips.
        - The release also attaches and attests the Firefox zip and the source archive. AMO signs the zip, so the installed `.xpi` differs from the attested bytes: say so in the spec.
        - AMO reviewers rebuild from source, so `mise install && npm ci && npm run build` must reproduce `dist-firefox/`. Check it once, and write the steps in CONTRIBUTING.md.
-    8. **Docs:**
-       - spec "Testing", "Install", "Releases" and "Supported browsers" (Firefox becomes supported);
+    2. **Docs:**
+       - spec "Install", "Releases" and "Supported browsers" (Firefox becomes supported);
        - README "Install" (AMO link; drop "Firefox isn't supported");
        - guide;
        - PRIVACY.md: Firefox's install warning, and what the data-collection declaration says;
-       - `store/amo-listing.md`;
-       - CONTRIBUTING.md "Commands";
-       - [e2e/AGENTS.md](../e2e/AGENTS.md): the Firefox driver's gotchas.
+       - `store/amo-listing.md`.
   - Done when:
-    - Firefox UI and real-DevTools e2e pass 5 runs in a row locally and in CI;
-    - Chromium runs are unchanged;
-    - Firefox screenshots in light and dark look native;
     - a merged release PR and one approval put the version on AMO with no other manual step;
     - the README links the listing.
 - [ ] Local demo app for manual testing in real DevTools
@@ -576,6 +589,7 @@ From spec "Later". Not to be started until v1 is done:
     - its page sends the same requests `npm run dev` shows, as real Fetch/XHR: each entry of `samples/basic.har` plus the generated large body in `src/sources/dev-samples.ts`, with the server answering with the recorded status, content type and body;
     - buttons for what the checklist needs: a `pushState` route change, a later request, a failed one (the server drops the connection);
     - no new dependency; works in Chrome, Brave, Edge and Firefox.
+  - Start from `store/make-images.ts`: it already serves `samples/basic.har`'s Fetch/XHR calls from a local server (reached as app.example.com) to take the store screenshots.
   - Open questions: whether the e2e tests should use the same page (one source of truth) or keep their small one; the checklist's long string and 2 MB body may need new cases in `samples/make-sample-har.ts`.
 - [x] Bug: a request in flight during a navigation shows "(failed)" and "No response body", or a stale size and time, although it succeeded
   - Cause: the rebuild on `onNavigated` (also fired by SPA `pushState`) reads `getHAR()`, which includes requests still in flight; their rows were kept and the finished entry from `onRequestFinished` was ignored as a duplicate.

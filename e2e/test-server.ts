@@ -57,6 +57,9 @@ export async function startTestServer(): Promise<TestServer> {
       case "/spa-route-2":
       case "/spa-route-3":
         return send("text/html", PAGE);
+      // An empty page on the same origin (e2e/firefox.ts loads it first).
+      case "/blank":
+        return send("text/html", "<!doctype html><title>Blank</title>");
       case "/api/transit":
       case "/api/later":
         return send("application/transit+json", TRANSIT_BODY);
