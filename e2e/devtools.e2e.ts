@@ -38,7 +38,9 @@ describe("the Transit panel in real DevTools", () => {
       const logged = await panel.evaluate<string[]>(
         `new Promise((resolve) => chrome.devtools.network.getHAR((log) => resolve(log.entries.map((e) => e.request.url))))`,
       );
-      throw new Error(`${error.message}. DevTools' log now: ${JSON.stringify(logged)}`);
+      throw new Error(
+        `${error.message}. DevTools' log now: ${JSON.stringify(logged)}; the server got: ${JSON.stringify(server.requests)}`,
+      );
     });
   });
 
