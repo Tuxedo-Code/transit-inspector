@@ -489,7 +489,8 @@ From spec "Later". Not to be started until v1 is done:
     - Theme (5) done: a live theme change is followed both ways in real Firefox.
     - Look (6) done: Firefox's palette, sizes and shapes in `src/panel.css` under `[data-browser="firefox"]`, measured from Firefox 162's Network panel, response preview, Console previews, toolbox menu and details buttons (spec "Look and feel"). The filter says "Filter URLs"; "Keep log" keeps its name, as Firefox's "Persist Logs" isn't in its toolbar. The UI suite screenshots both looks (`firefox-look-*.png`, 78/78 with Chrome). The real panel in Firefox, light and dark, lines up with its Network panel: toolbar, header and row heights, selection colors.
     - Docs (8) done: spec "Look and feel", guide "Limitations" ("In Firefox").
-    - Left: the manual checklist below in real Firefox, and Edge CI on the PR.
+    - CI on PR #41 passes: unit 219/219, e2e 78/78, Edge 158 devtools 20/20.
+    - Left: the manual checklist below in real Firefox.
   - Manual checklist (maintainer, before marking this done; step 2 replaces it with automated tests):
     1. `npm run build`, then in Firefox 140 or later open `about:debugging#/runtime/this-firefox`, "Load Temporary Add-on…", and pick `dist-firefox/manifest.json`.
     2. Open an app that sends Transit (with a long or multi-line string and a body of about 2 MB), open DevTools and the Transit tab. In light, then dark:
