@@ -384,7 +384,7 @@ In place since T18.
   - filter matching;
   - ordering.
 - **UI tests, automated (Puppeteer):**
-  - run the panel UI in a normal Chrome tab with sample HAR data;
+  - run the panel UI in a normal Chrome tab with sample HAR data, or a Firefox tab in Firefox's look (`E2E_BROWSER=firefox`, screenshots named `in-firefox-*`). Puppeteer can't emulate the OS theme over WebDriver BiDi, so in Firefox light and dark come from the panel's `data-theme`, as in real DevTools;
   - click through it: selecting requests, switching views, the path footer, the string viewer;
   - take screenshots in light and dark to check that things are visible and correct.
 
@@ -395,9 +395,10 @@ In place since T18.
   - A local test server serves a page making Transit and non-Transit fetch/XHR calls.
   - The test clicks the Transit tab, then drives and inspects the panel through a CDP session on the panel's own target, with `chrome.devtools.*` available.
   - Passed 8 runs in a row when set up. If it becomes flaky, fix it or fall back to a short manual checklist in `CONTRIBUTING.md`.
+  - **In Firefox** (`E2E_BROWSER=firefox`) the same tests run through a second driver, `e2e/firefox.ts`, behind one interface (`e2e/session.ts`): WebDriver BiDi plus DevTools' own modules in the browser window (see "Capture and navigation in Firefox", "Automation"). Tests of how the panel fits Chrome DevTools only (Esc toggling the Console drawer, the command menu) are skipped there; Firefox toggles its split console only on an Esc the panel prevents, which the shared Esc tests check. CSP violations come from the browser console, which keeps those from panel startup.
 - The real DevTools tests also prove the privacy promise: no CSP violations during normal use, and nothing sent from the panel reaches a server (see "Privacy").
 - Both layers run with `npm run test:e2e` (Vitest, `e2e/*.e2e.ts`). Screenshots go to `e2e/screenshots/` (gitignored) for review.
-- **CI (GitHub Actions, `.github/workflows/ci.yml`):** lint, typecheck, unit and e2e on every push to `main` and every pull request. On Linux, e2e runs under `xvfb-run` because the DevTools tests need a headed browser. Screenshots are uploaded as a workflow artifact. An `edge` job runs the real-DevTools tests again in the Microsoft Edge (stable) that the runner image ships, and uploads its own screenshots, including the real DevTools window in light and dark (`devtools-<browser>-{light,dark}.png`, named after the product the browser reports). On `main`, a `release` job follows (see "Releases").
+- **CI (GitHub Actions, `.github/workflows/ci.yml`):** lint, typecheck, unit and e2e on every push to `main` and every pull request. On Linux, e2e runs under `xvfb-run` because the DevTools tests need a headed browser. Screenshots are uploaded as a workflow artifact. An `edge` job runs the real-DevTools tests again in the Microsoft Edge (stable) that the runner image ships, and uploads its own screenshots, including the real DevTools window in light and dark (`devtools-<browser>-{light,dark}.png`, named after the product the browser reports). A `firefox` job runs both layers in Firefox (stable, from Puppeteer's cache) with its own screenshots. On `main`, a `release` job follows all three (see "Releases").
 
 ## Known risks
 

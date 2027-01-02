@@ -69,10 +69,38 @@ jobs:
           path: e2e/screenshots/
           if-no-files-found: ignore
 
+  # The UI and real-DevTools tests again in Firefox (stable, from Puppeteer's cache), with `dist-firefox/`.
+  firefox:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.npm
+            ~/.cache/puppeteer
+          key: npm-firefox-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      - run: npm ci
+        env:
+          PUPPETEER_SKIP_DOWNLOAD: "true"
+      - run: npx puppeteer browsers install firefox@stable
+      - run: npm run build
+      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - run: E2E_BROWSER=firefox xvfb-run -a npx vitest run --config vitest.e2e.config.ts
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: e2e-screenshots-firefox
+          path: e2e/screenshots/
+          if-no-files-found: ignore
+
   # Keeps the release PR up to date. When that PR is merged, tags the release and attaches the zip.
   # Build and upload live in this job because tags pushed with GITHUB_TOKEN don't trigger other workflows.
   release:
-    needs: [check, edge]
+    needs: [check, edge, firefox]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     concurrency:
