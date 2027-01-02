@@ -19,7 +19,7 @@ Primary use: open DevTools on an app that talks Transit to its backend, click a 
   - the panel looks like Firefox DevTools in Firefox (its own measured palette), as it looks like Chrome DevTools in Chromium (see "Look and feel");
   - no Firefox release until the Firefox UI and real-DevTools tests run in CI, the same bar as Chromium.
 
-  What Firefox's source says about the APIs we use, still to verify in a real browser, is listed under step 1.
+  Step 1 is built (Firefox 162, the build needs 140 or later): what Firefox delivers is under "Capture and navigation in Firefox", its look under "Look and feel". Nothing is released for Firefox yet.
 - **Safari**: not planned (requires an Xcode app wrapper and an Apple Developer account).
 
 ## Non-goals
@@ -308,6 +308,12 @@ Built in `src/sources/firefox.ts` ([tasks.md](tasks.md) "Firefox support, step 1
   - plain CSS with variables, no UI component library.
 - **Theme:** follow the DevTools theme. `chrome.devtools.panels.themeName` is `"default"` (light) or `"dark"`, and `chrome.devtools.panels.setThemeChangeHandler` reports live changes (both verified). With DevTools set to "System preference" this follows the OS. All colors are CSS variables with a light and a dark set.
 - **Highlighting** uses DevTools' own object-viewer colors (Console/Network previews), in both themes.
+- **In Firefox** the panel wears Firefox DevTools' look instead, measured from Firefox 162's Network panel on macOS, light and dark, through computed styles (the values and what each stands for are in `src/panel.css`):
+  - chosen by `data-browser="firefox"` on the root, set at startup from the panel's URL scheme (`moz-extension:`; `src/browser.ts`), not the user agent or `themeName`. In `npm run dev`, `?browser=firefox` selects it, so the UI suite screenshots both looks (`e2e/screenshots/firefox-look-*.png`);
+  - Firefox's palette, 11px UI font and Menlo/Consolas code font; a 29px toolbar with a flat filter box that has a focus ring inside its edge; 24px rows under a 25px header, the selected row in Firefox's blue with white text; tab strips with the selected tab's line on top; the view mode like the Network panel's type filters ("All", "HTML"); flat 2px-radius buttons; a native checkbox; the shortcuts popover with its menus' border and shadow;
+  - highlighting in the Network panel's response preview and Console colors: keys blue, strings magenta, numbers and booleans green, nil gray. Tags have no equivalent there and take its highlight purple; brackets stay in the text color (its previews draw them in the object blue, which would color every bracket like a key);
+  - wording: the filter box says "Filter URLs", as Firefox's does. "Keep log" keeps its name: Firefox's equivalent, "Persist Logs", is in its settings menu, not the toolbar;
+  - not copied: the status column's colored badges, Firefox's search panel layout (the Search pane keeps Chrome's, in Firefox's colors and shapes).
 
 ## Stack and tooling
 

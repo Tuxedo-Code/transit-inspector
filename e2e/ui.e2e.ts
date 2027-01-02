@@ -33,6 +33,7 @@ afterAll(async () => {
 });
 
 beforeEach(async () => {
+  shotPrefix = "";
   await page?.close();
   page = await browser.newPage();
   // 2x like a Retina display, so screenshots show what users see.
@@ -61,13 +62,29 @@ async function selectRow(name: string): Promise<void> {
   throw new Error(`No row named ${name}`);
 }
 
+/** Prefixes the review screenshots of Firefox's look (see `showLook`). */
+let shotPrefix = "";
+
+const shotPath = (name: string) => resolve(SCREENSHOTS, `${shotPrefix}${name}.png`);
+
+/**
+ * Shows the panel in Chromium's look (as loaded) or Firefox's (spec "Look and feel"), and names the screenshots after
+ * it: Firefox's start with `firefox-look-`.
+ */
+async function showLook(look: "chromium" | "firefox"): Promise<void> {
+  shotPrefix = look === "firefox" ? "firefox-look-" : "";
+  if (look === "chromium") return;
+  await page.goto(`${panelUrl}?browser=firefox`);
+  await page.waitForSelector("[data-browser=firefox] .request-list tbody tr");
+}
+
 /**
  * Saves a screenshot for review. Headless Chrome at deviceScaleFactor 2 paints row hover at the wrong position (the
  * DOM's :hover is right), so the mouse first leaves the page.
  */
 async function screenshot(name: string): Promise<void> {
   await page.mouse.move(-1, -1);
-  await page.screenshot({ path: resolve(SCREENSHOTS, `${name}.png`) });
+  await page.screenshot({ path: shotPath(name) });
 }
 
 const listPaneBox = () =>
@@ -1185,7 +1202,9 @@ describe("keyboard shortcuts", () => {
   });
 });
 
-describe("screenshots for review", () => {
+describe.each(["chromium", "firefox"] as const)("screenshots for review (%s look)", (look) => {
+  beforeEach(() => showLook(look));
+
   for (const scheme of ["light", "dark"] as const) {
     it(`renders the keyboard shortcuts (${scheme})`, async () => {
       await page.emulateMediaFeatures([{ name: "prefers-color-scheme", value: scheme }]);
@@ -1200,9 +1219,8 @@ describe("screenshots for review", () => {
   for (const scheme of ["light", "dark"] as const) {
     it(`renders the Keep log checkbox off, on, hovered and focused (${scheme})`, async () => {
       await page.emulateMediaFeatures([{ name: "prefers-color-scheme", value: scheme }]);
-      const clip = { x: 0, y: 0, width: 520, height: 28 };
-      const shot = (state: string) =>
-        page.screenshot({ path: resolve(SCREENSHOTS, `keep-log-${state}-${scheme}.png`), clip });
+      const clip = { x: 0, y: 0, width: 520, height: look === "firefox" ? 30 : 28 };
+      const shot = (state: string) => page.screenshot({ path: shotPath(`keep-log-${state}-${scheme}`), clip });
       await page.mouse.move(-1, -1);
       await shot("off");
       await page.click(".checkbox input");
@@ -1253,7 +1271,7 @@ describe("screenshots for review", () => {
       await screenshot(`string-chip-${scheme}`);
       await page.hover(".cm-string-chip");
       await page.screenshot({
-        path: resolve(SCREENSHOTS, `string-chip-hover-${scheme}.png`),
+        path: shotPath(`string-chip-hover-${scheme}`),
         clip: { x: 430, y: 110, width: 500, height: 60 },
       });
       await page.click(".cm-string-chip");

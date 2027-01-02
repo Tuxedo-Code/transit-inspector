@@ -72,6 +72,12 @@ With the cursor on any string, Enter opens it too. Select and copy in the viewer
 - The first search decodes every Transit body, which can take a moment with many large responses.
 - Bodies are decoded when you open them. A 3 MB response takes about 100 ms; much larger ones may briefly freeze the panel.
 
+**In Firefox** (support is built but not released yet)
+
+- A request blocked by CORS is shown as received, with its status and body, because that's how Firefox reports it to extensions. Chrome shows it grayed.
+- On plain http to a host other than localhost, an image or favicon that got a non-image 404 is listed too, grayed: Firefox doesn't tell extensions what kind of request it was, and there it doesn't send the header the panel uses instead.
+- "Keep log" is independent of the Network panel's "Persist Logs" setting.
+
 ## Troubleshooting
 
 **No Transit tab.** Look under `»` at the end of the DevTools tab strip. If it isn't there either, close and reopen DevTools: a DevTools window opened before the extension was installed or reloaded doesn't get the tab.

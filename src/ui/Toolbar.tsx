@@ -1,3 +1,4 @@
+import { LOOKS_LIKE_FIREFOX } from "../browser";
 import { ClearIcon, FilterIcon, HelpIcon, SearchIcon, SidebarIcon } from "./icons";
 import { ShortcutsPopover } from "./ShortcutsPopover";
 import { withShortcut } from "./shortcuts";
@@ -46,7 +47,8 @@ export function Toolbar(props: Props) {
         <SearchIcon />
       </button>
       <div class="separator" />
-      {/* Named, placed and worded like the Network panel's (Chrome 154). */}
+      {/* Named, placed and worded like the Network panel's (Chrome 154). Firefox's is "Persist Logs", in its
+          settings menu rather than the toolbar, so the name stays. */}
       <label class="checkbox" title="Don’t clear the list on page reload / navigation">
         <input
           type="checkbox"
@@ -60,7 +62,7 @@ export function Toolbar(props: Props) {
         <FilterIcon />
         <input
           type="search"
-          placeholder="Filter"
+          placeholder={LOOKS_LIKE_FIREFOX ? "Filter URLs" : "Filter"}
           aria-label="Filter by URL"
           value={props.filter}
           onInput={(event) => props.onFilter(event.currentTarget.value)}
