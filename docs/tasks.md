@@ -427,7 +427,7 @@ From spec "Later". Not to be started until v1 is done:
   - How: on the PR branch, `npm run format` and check the diff is formatting only; commit it as `chore(deps-dev):`; then lint, typecheck, unit and e2e locally (Chrome and Brave). Merge by hand once CI is green (spec "Dependencies and supply chain").
   - Done when: merged with CI green.
   - Merged 2026-11-26 with CI green. Later dev-group bumps (#28) came through the usual Dependabot flow.
-- [~] Firefox support, step 1: the extension works in Firefox (spec "Supported browsers")
+- [x] Firefox support, step 1: the extension works in Firefox (spec "Supported browsers")
   - Why: Transit apps are debugged in Firefox too. Decided 2026-12-29: AMO listing, Firefox DevTools' own look, and no Firefox release until step 2 is done. This step is merged, but nothing reaches Firefox users yet.
   - What Firefox delivers, verified in the spike: spec "Capture and navigation in Firefox".
   - Start here (handover, 2027-01-02). The items below are numbered by topic; this order avoids throwaway work:
@@ -490,7 +490,7 @@ From spec "Later". Not to be started until v1 is done:
     - Look (6) done: Firefox's palette, sizes and shapes in `src/panel.css` under `[data-browser="firefox"]`, measured from Firefox 162's Network panel, response preview, Console previews, toolbox menu and details buttons (spec "Look and feel"). The filter says "Filter URLs"; "Keep log" keeps its name, as Firefox's "Persist Logs" isn't in its toolbar. The UI suite screenshots both looks (`firefox-look-*.png`, 78/78 with Chrome). The real panel in Firefox, light and dark, lines up with its Network panel: toolbar, header and row heights, selection colors.
     - Docs (8) done: spec "Look and feel", guide "Limitations" ("In Firefox").
     - CI on PR #41 passes: unit 219/219, e2e 78/78, Edge 158 devtools 20/20.
-    - Left: the manual checklist below in real Firefox.
+    - Manual check in real Firefox by the maintainer, 2027-01-02: works and looks okay. Capture of real traffic needs an app that sends Transit (`npm run dev` sends none): see "Local demo app" below.
   - Manual checklist (maintainer, before marking this done; step 2 replaces it with automated tests):
     1. `npm run build`, then in Firefox 140 or later open `about:debugging#/runtime/this-firefox`, "Load Temporary Add-on…", and pick `dist-firefox/manifest.json`.
     2. Open an app that sends Transit (with a long or multi-line string and a body of about 2 MB), open DevTools and the Transit tab. In light, then dark:
@@ -569,6 +569,14 @@ From spec "Later". Not to be started until v1 is done:
     - Firefox screenshots in light and dark look native;
     - a merged release PR and one approval put the version on AMO with no other manual step;
     - the README links the listing.
+- [ ] Local demo app for manual testing in real DevTools
+  - Why: `npm run dev` bundles its samples into the page, so it sends no requests and the installed extension captures nothing there. Manual checks (step 1's checklist, any browser) need "an app that sends Transit", which a contributor may not have.
+  - Sketch, not decided (2027-01-02: documented now, built later):
+    - a command (e.g. `npm run demo`) starts a local Node server, like [e2e/test-server.ts](../e2e/test-server.ts), on localhost;
+    - its page sends the same requests `npm run dev` shows, as real Fetch/XHR: each entry of `samples/basic.har` plus the generated large body in `src/sources/dev-samples.ts`, with the server answering with the recorded status, content type and body;
+    - buttons for what the checklist needs: a `pushState` route change, a later request, a failed one (the server drops the connection);
+    - no new dependency; works in Chrome, Brave, Edge and Firefox.
+  - Open questions: whether the e2e tests should use the same page (one source of truth) or keep their small one; the checklist's long string and 2 MB body may need new cases in `samples/make-sample-har.ts`.
 - [x] Bug: a request in flight during a navigation shows "(failed)" and "No response body", or a stale size and time, although it succeeded
   - Cause: the rebuild on `onNavigated` (also fired by SPA `pushState`) reads `getHAR()`, which includes requests still in flight; their rows were kept and the finished entry from `onRequestFinished` was ignored as a duplicate.
   - Fix: requests still waiting (status 0, no `_error`) aren't listed (`isListed` in `src/har.ts`); `RequestStore.add` replaces a row with the same id, newest entry wins. What `getHAR()` holds mid-flight: spec "Capture and navigation".
