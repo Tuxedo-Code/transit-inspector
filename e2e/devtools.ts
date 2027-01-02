@@ -2,6 +2,9 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import puppeteer, { type Browser, type CDPSession, type KeyInput, type Page, type Protocol } from "puppeteer";
+import { type DevtoolsSession, type DevtoolsUi, type Key, MOD, type Point, type Theme } from "./session.ts";
+
+export { MOD };
 
 const DIST = resolve(import.meta.dirname, "..", "dist");
 const SCREENSHOTS = resolve(import.meta.dirname, "screenshots");
@@ -115,9 +118,6 @@ async function emulateFocus(session: CDPSession): Promise<void> {
   await session.send("Emulation.setFocusEmulationEnabled", { enabled: true });
 }
 
-/** Cmd on macOS, Ctrl elsewhere: the modifier of DevTools' and CodeMirror's shortcuts. */
-export const MOD = process.platform === "darwin" ? "Meta" : "Control";
-
 /**
  * Presses a shortcut as a user would, through the DevTools window: the browser routes it to the focused frame,
  * so a focused panel gets it first, then DevTools' own key forwarding.
@@ -149,9 +149,7 @@ function visibleTexts(devtools: Page, selector: string): Promise<string[]> {
 }
 
 /** What DevTools itself shows around the panel: its search bar, the Console drawer, the command menu. */
-export async function devtoolsUi(
-  devtools: Page,
-): Promise<{ searchBar: boolean; drawer: boolean; commandMenu: boolean }> {
+export async function devtoolsUi(devtools: Page): Promise<DevtoolsUi> {
   const [searchBars, tabs, commandMenus] = await Promise.all([
     visibleTexts(devtools, ".search-bar"),
     visibleTexts(devtools, '[role="tab"]'),
@@ -241,6 +239,139 @@ function findTab(devtools: Page, name: string, click: boolean): Promise<boolean>
     name,
     click,
   );
+}
+
+/** Where the panel's frame sits in the DevTools window, to turn panel coordinates into real mouse positions. */
+async function panelFrameOrigin(devtools: Page): Promise<Point> {
+  const frame = await devtools.evaluate(() => {
+    const find = (root: Document | ShadowRoot): HTMLIFrameElement | null => {
+      for (const el of root.querySelectorAll("iframe")) if (el.src.endsWith("/panel.html")) return el;
+      for (const el of root.querySelectorAll("*")) {
+        const found = el.shadowRoot && find(el.shadowRoot);
+        if (found) return found;
+      }
+      return null;
+    };
+    const rect = find(document)?.getBoundingClientRect();
+    return rect && { x: rect.x, y: rect.y };
+  });
+  if (!frame) throw new Error("No Transit panel frame in DevTools");
+  return frame;
+}
+
+/** The Chromium driver behind e2e/session.ts. */
+export class ChromiumSession implements DevtoolsSession {
+  readonly name: string;
+  readonly panel: Panel;
+  private readonly page: Page;
+  private readonly devtools: Page;
+  private readonly closeBrowser: () => Promise<void>;
+
+  private constructor(fields: {
+    name: string;
+    panel: Panel;
+    page: Page;
+    devtools: Page;
+    closeBrowser: () => Promise<void>;
+  }) {
+    this.name = fields.name;
+    this.panel = fields.panel;
+    this.page = fields.page;
+    this.devtools = fields.devtools;
+    this.closeBrowser = fields.closeBrowser;
+  }
+
+  static async open(url: string): Promise<ChromiumSession> {
+    const { browser, close } = await launchWithExtension();
+    try {
+      const { page, devtools, panel } = await openPageWithTransitPanel(browser, url);
+      // "Chrome/154.0...", "HeadlessChrome/...", "Edg/...": the product name.
+      const product = (await browser.version()).replace(/\/.*/, "").toLowerCase();
+      const name = product === "edg" ? "edge" : product;
+      return new ChromiumSession({ name, panel, page, devtools, closeBrowser: close });
+    } catch (error) {
+      await close();
+      throw error;
+    }
+  }
+
+  async evaluateInPage<T>(expression: string): Promise<T> {
+    const json = await this.page.evaluate(`(async () => JSON.stringify(await (${expression})) ?? "null")()`);
+    return JSON.parse(json as string) as T;
+  }
+
+  async reload(): Promise<void> {
+    await this.page.reload();
+  }
+
+  /** Nothing to do: the panel's target emulates focus (see `emulateFocus`), and keys go to the focused frame. */
+  async focusPanel(): Promise<void> {}
+
+  press(...keys: Key[]): Promise<void> {
+    return pressShortcut(this.devtools, ...(keys as KeyInput[]));
+  }
+
+  type(text: string): Promise<void> {
+    return this.devtools.keyboard.type(text);
+  }
+
+  async click(point: Point, options: { count?: number } = {}): Promise<void> {
+    const frame = await panelFrameOrigin(this.devtools);
+    await this.devtools.mouse.click(frame.x + point.x, frame.y + point.y, { count: options.count ?? 1 });
+  }
+
+  async drag(from: Point, to: Point): Promise<void> {
+    const frame = await panelFrameOrigin(this.devtools);
+    await this.devtools.mouse.move(frame.x + from.x, frame.y + from.y);
+    await this.devtools.mouse.down();
+    await this.devtools.mouse.move(frame.x + to.x, frame.y + to.y, { steps: 5 });
+    await this.devtools.mouse.up();
+  }
+
+  devtoolsUi(): Promise<DevtoolsUi> {
+    return devtoolsUi(this.devtools);
+  }
+
+  async setNetworkKeepLog(on: boolean): Promise<void> {
+    await showDevtoolsTab(this.devtools, "Network");
+    try {
+      // DevTools creates the Network panel's toolbar the first time it is shown.
+      const deadline = Date.now() + 5_000;
+      for (;;) {
+        try {
+          await setNetworkKeepLog(this.devtools, on);
+          break;
+        } catch (error) {
+          if (Date.now() > deadline) throw error;
+          await sleep(100);
+        }
+      }
+    } finally {
+      await showDevtoolsTab(this.devtools, "Transit");
+    }
+  }
+
+  /** DevTools follows the OS theme, which Puppeteer emulates on the DevTools page; the panel follows live. */
+  async setTheme(theme: Theme | undefined): Promise<void> {
+    if (!theme) return this.devtools.emulateMediaFeatures();
+    await this.devtools.emulateMediaFeatures([{ name: "prefers-color-scheme", value: theme }]);
+    await this.panel.waitFor<boolean>(`matchMedia("(prefers-color-scheme: ${theme})").matches`, Boolean);
+    // The panel repaints in the next frames.
+    await sleep(300);
+  }
+
+  async screenshot(file: string): Promise<void> {
+    mkdirSync(SCREENSHOTS, { recursive: true });
+    await this.devtools.screenshot({ path: join(SCREENSHOTS, file) });
+  }
+
+  async cspViolations(): Promise<string[]> {
+    return this.panel.cspIssues.map((issue) => `${issue.violatedDirective} ${issue.blockedURL ?? ""}`.trim());
+  }
+
+  close(): Promise<void> {
+    return this.closeBrowser();
+  }
 }
 
 /** Runs code inside the real Transit panel, where `chrome.devtools.*` is available. */
