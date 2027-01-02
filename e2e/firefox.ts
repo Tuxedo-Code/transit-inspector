@@ -252,6 +252,10 @@ export class Firefox {
     await this.bidi.send("browsingContext.navigate", { context: this.tab, url, wait: "complete" });
   }
 
+  async reload(): Promise<void> {
+    await this.bidi.send("browsingContext.reload", { context: this.tab, wait: "complete" });
+  }
+
   /** Runs `expression` in the inspected page. */
   async evaluateInPage<T>(expression: string): Promise<T> {
     const result = await this.bidi.send<EvaluateResult>("script.evaluate", {
@@ -357,19 +361,24 @@ export class Firefox {
   }
 }
 
-/** Runs code inside the real Transit panel, where `chrome.devtools.*` is available. */
+/**
+ * Runs code inside the real Transit panel, where `chrome.devtools.*` is available, or inside another page of the
+ * add-on (`devtools.html`, which has `chrome.devtools.*` too and exists before the panel does).
+ */
 export class FirefoxPanel {
   private readonly firefox: Firefox;
+  private readonly page: string;
 
-  private constructor(firefox: Firefox) {
+  private constructor(firefox: Firefox, page: string) {
     this.firefox = firefox;
+    this.page = page;
   }
 
   /**
-   * Connects to the panel through DevTools' add-on debugging (what about:debugging's "Inspect" uses): the panel
-   * is one of the add-on's targets. BiDi can't address it, since it lists only tabs.
+   * Connects to the page through DevTools' add-on debugging (what about:debugging's "Inspect" uses): each of the
+   * add-on's pages is one of its targets. BiDi can't address them, since it lists only tabs.
    */
-  static async attach(firefox: Firefox): Promise<FirefoxPanel> {
+  static async attach(firefox: Firefox, page = "panel.html"): Promise<FirefoxPanel> {
     await firefox.evaluateInWindow(`
       const { CommandsFactory } = require("devtools/shared/commands/commands-factory");
       const commands = await CommandsFactory.forAddon(${JSON.stringify(firefox.addonId)});
@@ -377,18 +386,19 @@ export class FirefoxPanel {
       const deadline = Date.now() + 10000;
       let target;
       while (!(target = commands.targetCommand.getAllTargets(commands.targetCommand.ALL_TYPES)
-        .find((t) => t.url?.endsWith("/panel.html")))) {
-        if (Date.now() > deadline) throw new Error("No Transit panel among the add-on's targets");
+        .find((t) => t.url?.endsWith(${JSON.stringify(`/${page}`)})))) {
+        if (Date.now() > deadline) throw new Error("No ${page} among the add-on's targets");
         await new Promise((r) => setTimeout(r, 100));
       }
-      globalThis.__transitPanel = { commands, target };
+      globalThis.__transitPages ??= {};
+      globalThis.__transitPages[${JSON.stringify(page)}] = { commands, target };
     `);
-    return new FirefoxPanel(firefox);
+    return new FirefoxPanel(firefox, page);
   }
 
   async evaluate<T>(expression: string): Promise<T> {
     const result = await this.firefox.evaluateInWindow<{ value?: string; exception?: string }>(`
-      const { commands, target } = globalThis.__transitPanel;
+      const { commands, target } = globalThis.__transitPages[${JSON.stringify(this.page)}];
       // \`mapped.await\`: the server awaits the returned promise. Wrapping top-level await in an async function is
       // the client's job, as the console does.
       const response = await commands.scriptCommand.execute(
