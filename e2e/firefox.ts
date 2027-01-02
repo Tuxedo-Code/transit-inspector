@@ -280,6 +280,9 @@ export class Firefox {
    * once open, so the page's requests on load are captured. Returns the panel.
    */
   async openPageWithTransitPanel(url: string): Promise<FirefoxPanel> {
+    // The tab starts on about:blank. Loading a new site moves it to a new content process, and on CI DevTools then
+    // missed the page's first requests (spec "Capture and navigation in Firefox"). So the tab is on the site first.
+    await this.navigate(new URL("/blank", url).href);
     await this.evaluateInWindow(`
       const { gDevTools } = require("devtools/client/framework/devtools");
       const toolbox = await gDevTools.showToolboxForTab(gBrowser.selectedTab, { hostType: "bottom" });
