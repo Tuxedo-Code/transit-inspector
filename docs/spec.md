@@ -14,7 +14,7 @@ Primary use: open DevTools on an app that talks Transit to its backend, click a 
 
 - **Chrome** and **Brave**: supported. The full real-DevTools test suite passes in both (verified with Chrome for Testing 154 and Brave 154). The same build works unchanged.
 - Other Chromium browsers (Edge, Vivaldi, Opera, Arc) use the same extension APIs and likely work, but are untested.
-- **Firefox**: planned, in two steps ([tasks.md](tasks.md) "Firefox support"): first the extension itself, then automated tests and the first release. Decided 2026-12-29:
+- **Firefox**: planned, in three steps ([tasks.md](tasks.md) "Firefox support"): the extension itself, then automated tests, then the first release. Decided 2026-12-29:
   - published on addons.mozilla.org (AMO), the counterpart of the Chrome Web Store, from CI behind the maintainer's approval;
   - the panel looks like Firefox DevTools in Firefox (its own measured palette), as it looks like Chrome DevTools in Chromium (see "Look and feel");
   - no Firefox release until the Firefox UI and real-DevTools tests run in CI, the same bar as Chromium.
