@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { isValidManifestVersion, manifestIcons, manifestWithVersion } from "./manifest";
+import { firefoxManifest, isValidManifestVersion, manifestIcons, manifestWithVersion } from "./manifest";
 
 // Deliberate copies of what docs/spec.md "Privacy" allows: change the spec first, then these.
 const ALLOWED_KEYS = [
@@ -16,10 +16,15 @@ const ALLOWED_KEYS = [
 const HOMEPAGE_URL = "https://github.com/Tuxedo-Code/transit-inspector";
 const CSP =
   "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'";
+const GECKO = {
+  id: "transit-inspector@tuxedocode.dk",
+  strict_min_version: "140.0",
+  data_collection_permissions: { required: ["none"] },
+};
+
+const manifest = JSON.parse(readFileSync(resolve(import.meta.dirname, "..", "manifest.json"), "utf8"));
 
 describe("source manifest (privacy is binding, see docs/spec.md 'Privacy')", () => {
-  const manifest = JSON.parse(readFileSync(resolve(import.meta.dirname, "..", "manifest.json"), "utf8"));
-
   it("asks for no permissions or capabilities beyond the DevTools panel", () => {
     expect(Object.keys(manifest).sort()).toEqual(ALLOWED_KEYS);
   });
@@ -40,6 +45,19 @@ describe("source manifest (privacy is binding, see docs/spec.md 'Privacy')", () 
       expect(png.subarray(1, 4).toString()).toBe("PNG");
       expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([Number(size), Number(size)]);
     }
+  });
+});
+
+describe("Firefox manifest (privacy is binding, see docs/spec.md 'Privacy')", () => {
+  const firefox = firefoxManifest(manifest);
+
+  it("adds only the gecko settings, which declare that no data is collected", () => {
+    expect(Object.keys(firefox).sort()).toEqual([...ALLOWED_KEYS, "browser_specific_settings"].sort());
+    expect(firefox.browser_specific_settings).toEqual({ gecko: GECKO });
+  });
+
+  it("keeps the CSP that blocks network access", () => {
+    expect(firefox.content_security_policy).toEqual({ extension_pages: CSP });
   });
 });
 

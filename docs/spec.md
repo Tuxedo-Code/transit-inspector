@@ -2,7 +2,7 @@
 
 Source of truth for product and architecture decisions. If an implementation needs to deviate, update this file in the same change and say why.
 
-Last updated: 2026-12-29
+Last updated: 2027-01-02
 
 ## Goal
 
@@ -59,8 +59,9 @@ Binding, like the non-goals. Changing the promise, or loosening any of the enfor
   - `chrome.runtime` messaging reaches other extensions; `chrome.scripting` injects into pages;
   - DNS prefetch and preconnect leak a hostname.
 
-  The build fails if any JS chunk mentions one of these, so no release zip can contain them. Threat model: it catches accidental use by us or by a dependency, not deliberately hidden code. Network globals (`fetch`, `XMLHttpRequest`) are not on the list: the CSP covers them, and transit-js's dead loader mentions `XMLHttpRequest`.
+  The build fails if any JS chunk mentions one of these, so no release zip can contain them. Firefox's `browser.*` spellings count too (`browser.tabs.create`, `browser.runtime.sendMessage`, ...); they need a member after them, because CodeMirror's platform flags are an object named `browser` (`browser.windows`). Threat model: it catches accidental use by us or by a dependency, not deliberately hidden code. Network globals (`fetch`, `XMLHttpRequest`) are not on the list: the CSP covers them, and transit-js's dead loader mentions `XMLHttpRequest`.
 - **3. Manifest pin** (unit test). The manifest's top-level keys are an exact allowlist (`manifest_version`, `name`, `description`, `homepage_url`, `icons`, `devtools_page`, `content_security_policy`), so adding `permissions`, `host_permissions`, `background`, `content_scripts`, `externally_connectable` or similar fails. The CSP must equal the string above. `homepage_url` must equal the repo URL: the browser opens it from the extension's menu and details page when the user clicks it, and no extension code is involved, so it can't carry data.
+  - The Firefox manifest (see "Stack and tooling") has the same keys plus `browser_specific_settings`, which must equal exactly `{"gecko": {"id": "transit-inspector@tuxedocode.dk", "strict_min_version": "140.0", "data_collection_permissions": {"required": ["none"]}}}`. So its CSP is pinned too, and so is its data declaration: `"none"` tells AMO and Firefox's install dialog that the extension collects and transmits nothing.
 - **4. E2E proof** (real DevTools, `e2e/devtools.e2e.ts`). The panel raises no CSP issues during normal use. From inside the panel, attempts to reach the test server (fetch, XHR, `sendBeacon`, WebSocket, an image, CSS `url()` and `@import`) never arrive, and each is reported as a CSP issue. Issues are read through the CDP `Audits` domain on the panel's target; `Audits.enable` replays issues raised before it, so violations during panel startup count too (verified: a `fetch` on panel start fails the test).
 
 ## Architecture
@@ -295,8 +296,12 @@ Not built yet ([tasks.md](tasks.md) "Firefox support, step 1"); these are the fa
 - `mise.toml` pins Node (`node = "24"`). No JVM, no global installs.
 - npm with a committed `package-lock.json`.
 - TypeScript (strict) with `@types/chrome`.
-- Vite builds two HTML entry points (`devtools.html`, `panel.html`, at the project root) into `dist/`. No extension-specific Vite plugin.
+- Vite builds two HTML entry points (`devtools.html`, `panel.html`, at the project root) into `dist/` (Chromium), then copies it to `dist-firefox/` (below). No extension-specific Vite plugin.
 - `package.json` holds the only version number. The source `manifest.json` (project root) has no version; a small build plugin (`build/manifest.ts`) emits it into `dist/` with the version filled in, and copies the icons it lists. The build fails if the version isn't one Chrome accepts (1-4 integers, no `-beta` suffixes).
+- **One bundle, two manifests.** Once `dist/` is written, the same plugin copies it to `dist-firefox/` and replaces its manifest with the Firefox one (`firefoxManifest`): the Chromium manifest plus `browser_specific_settings.gecko`. Both browsers run the same code; `npm run build` and `npm run dev:ext` update both folders.
+  - `id`: MV3 add-ons need one to be signed. It becomes permanent with the first AMO upload.
+  - `strict_min_version` `140.0`: the first Firefox (an ESR) that reads `data_collection_permissions`, which new AMO listings require.
+  - No `gecko_android`: Firefox for Android has no DevTools. `web-ext lint` warns that Android needs 142 for the data declaration; the AMO upload (see "Releases") must leave Android unticked.
 - **Icons:** EDN map braces around a keyword colon, `{:}`, white on indigo. Sources are `icons/icon.svg` and `icons/icon-16.svg` (braces only: the colon smears at 16px). `node icons/make-icons.ts` renders the 16, 32, 48 and 128px PNGs, which are committed; the 128px one has 16px of transparent padding around a 96px icon, as the Web Store asks. A unit test checks each PNG's size against the manifest.
 - Preact for UI.
 - CodeMirror 6 for both panes: `@codemirror/lang-json`, `@nextjournal/lang-clojure` for EDN, fold gutter, search, read-only, lint diagnostics for problem marks. Verified to run under the extension CSP. CodeMirror's default colors are unreadable on DevTools dark, so the panes need our own theme.

@@ -23,14 +23,14 @@ Load the `dist/` folder with **Load unpacked** in `chrome://extensions`, as in t
 ## Commands
 
 - `npm run dev`: the panel UI in a normal browser tab with sample data (`samples/basic.har`) and hot reload. The fastest loop for UI work.
-- `npm run dev:ext`: rebuild `dist/` on every change. Reload the extension and reopen DevTools to see changes.
-- `npm run build`: typecheck and build the extension into `dist/`.
+- `npm run dev:ext`: rebuild `dist/` and `dist-firefox/` on every change. Reload the extension and reopen DevTools to see changes.
+- `npm run build`: typecheck and build the extension into `dist/` (Chrome, Brave, Edge) and `dist-firefox/` (the same code with Firefox's manifest).
 - `npm test`: unit tests (Vitest).
 - `npm run test:e2e`: build, then run the Puppeteer tests in Chrome for Testing, including the extension in real DevTools. Opens a visible Chrome window. Screenshots land in `e2e/screenshots/`.
 - `E2E_BROWSER="/Applications/Brave Browser.app/Contents/MacOS/Brave Browser" npm run test:e2e`: run the real-DevTools tests in Brave, or any other Chromium executable. The UI tests always use Chrome for Testing.
 - `npm run lint` / `npm run format`: Biome check / fix.
 - `npm run typecheck`: TypeScript only.
-- `npm run package`: build and zip `dist/` into the same `transit-inspector-<version>.zip` that releases ship.
+- `npm run package`: build and zip `dist/` into the same `transit-inspector-<version>.zip` that releases ship, and `dist-firefox/` into `transit-inspector-firefox-<version>.zip` (not released yet).
 
 ## Pull requests
 

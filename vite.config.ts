@@ -7,7 +7,10 @@ const root = import.meta.dirname;
 
 export default defineConfig({
   publicDir: false,
-  plugins: [manifestPlugin(resolve(root, "manifest.json"), resolve(root, "package.json")), privacyPlugin()],
+  plugins: [
+    manifestPlugin(resolve(root, "manifest.json"), resolve(root, "package.json"), resolve(root, "dist-firefox")),
+    privacyPlugin(),
+  ],
   build: {
     outDir: "dist",
     emptyOutDir: true,

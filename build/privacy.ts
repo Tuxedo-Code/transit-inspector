@@ -7,9 +7,14 @@ import type { Plugin } from "vite";
  */
 const FORBIDDEN: { pattern: RegExp; reason: string }[] = [
   { pattern: /inspectedWindow/, reason: "runs code in the inspected page, outside the extension's CSP" },
-  { pattern: /chrome\.(tabs|windows)\b/, reason: "opens URLs, which can carry data out" },
-  { pattern: /chrome\.runtime\b/, reason: "messages other extensions" },
-  { pattern: /chrome\.scripting\b/, reason: "injects code into pages" },
+  // `browser.*` is Firefox's spelling of the same APIs. It must be followed by a member (`browser.tabs.create`):
+  // CodeMirror's platform flags are an object named `browser` too (`browser.windows ? "win" : ...`).
+  {
+    pattern: /\bchrome\.(tabs|windows)\b|\bbrowser\.(tabs|windows)(?=\??\.)/,
+    reason: "opens URLs, which can carry data out",
+  },
+  { pattern: /\bchrome\.runtime\b|\bbrowser\.runtime(?=\??\.)/, reason: "messages other extensions" },
+  { pattern: /\bchrome\.scripting\b|\bbrowser\.scripting(?=\??\.)/, reason: "injects code into pages" },
   { pattern: /\bwindow\.open\b/, reason: "opens URLs, which can carry data out" },
   {
     pattern: /\blocation\.(assign|replace)\b|\blocation\.href\s*=(?!=)/,

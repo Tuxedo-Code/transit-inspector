@@ -21,7 +21,7 @@
     "test:e2e": "npm run build && puppeteer browsers install chrome && vitest run --config vitest.e2e.config.ts",
     "lint": "biome check .",
     "format": "biome check --write .",
-    "package": "npm run build && rm -f transit-inspector-*.zip && cd dist && zip -qr ../transit-inspector-$npm_package_version.zip ."
+    "package": "npm run build && rm -f transit-inspector-*.zip && (cd dist && zip -qr ../transit-inspector-$npm_package_version.zip .) && (cd dist-firefox && zip -qr ../transit-inspector-firefox-$npm_package_version.zip .)"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.8",

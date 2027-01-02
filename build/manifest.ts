@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { cpSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import type { Plugin } from "vite";
 
@@ -19,17 +19,51 @@ export function manifestWithVersion(manifest: Record<string, unknown>, version: 
   return { ...manifest, version };
 }
 
+/**
+ * Firefox's manifest: the Chromium one plus `browser_specific_settings.gecko` (docs/spec.md "Privacy").
+ * AMO requires the id for MV3 and, for new listings, the data-collection declaration; 140 is the first Firefox
+ * that reads that declaration. No `gecko_android`: Firefox for Android has no DevTools.
+ */
+export function firefoxManifest(manifest: Record<string, unknown>): Record<string, unknown> {
+  return {
+    ...manifest,
+    browser_specific_settings: {
+      gecko: {
+        id: "transit-inspector@tuxedocode.dk",
+        strict_min_version: "140.0",
+        data_collection_permissions: { required: ["none"] },
+      },
+    },
+  };
+}
+
 /** The icon files a manifest refers to, relative to the manifest. */
 export function manifestIcons(manifest: Record<string, unknown>): string[] {
   return Object.values((manifest.icons ?? {}) as Record<string, string>);
 }
 
-/** Emits manifest.json into the build output with the package.json version filled in, and copies its icons. */
-export function manifestPlugin(manifestPath: string, packagePath: string): Plugin {
+const toJson = (manifest: Record<string, unknown>) => `${JSON.stringify(manifest, null, 2)}\n`;
+
+/**
+ * Emits manifest.json into the build output with the package.json version filled in, and copies its icons.
+ * Once the bundle is written, copies the whole output to `firefoxDir` with the Firefox manifest, so both
+ * browsers get the same code.
+ */
+export function manifestPlugin(manifestPath: string, packagePath: string, firefoxDir: string): Plugin {
   const read = () => JSON.parse(readFileSync(manifestPath, "utf8"));
+  let outDir = "";
   return {
     name: "transit-inspector:manifest",
     apply: "build",
+    configResolved(config) {
+      outDir = resolve(config.root, config.build.outDir);
+    },
+    writeBundle() {
+      const manifest = JSON.parse(readFileSync(resolve(outDir, "manifest.json"), "utf8"));
+      rmSync(firefoxDir, { recursive: true, force: true });
+      cpSync(outDir, firefoxDir, { recursive: true });
+      writeFileSync(resolve(firefoxDir, "manifest.json"), toJson(firefoxManifest(manifest)));
+    },
     buildStart() {
       this.addWatchFile(manifestPath);
       this.addWatchFile(packagePath);
@@ -41,7 +75,7 @@ export function manifestPlugin(manifestPath: string, packagePath: string): Plugi
       this.emitFile({
         type: "asset",
         fileName: "manifest.json",
-        source: `${JSON.stringify(manifestWithVersion(manifest, version), null, 2)}\n`,
+        source: toJson(manifestWithVersion(manifest, version)),
       });
       for (const icon of manifestIcons(manifest)) {
         this.emitFile({ type: "asset", fileName: icon, source: readFileSync(resolve(dirname(manifestPath), icon)) });
