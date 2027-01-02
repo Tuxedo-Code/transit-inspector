@@ -8,6 +8,11 @@ describe("findForbiddenApis", () => {
     ["chrome.windows.create({ url })", "chrome.windows"],
     ["chrome.runtime.sendMessage(id, data)", "chrome.runtime"],
     ["chrome.scripting.executeScript(options)", "chrome.scripting"],
+    ["browser.tabs.create({ url })", "browser.tabs"],
+    ["browser.windows.create({ url })", "browser.windows"],
+    ["browser.runtime?.sendMessage(id, data)", "browser.runtime"],
+    ["browser.scripting.executeScript(options)", "browser.scripting"],
+    ["browser.devtools.inspectedWindow.eval('1')", "inspectedWindow"],
     ["window.open(url)", "window.open"],
     ["location.assign(url)", "location.assign"],
     ["location.replace(url)", "location.replace"],
@@ -28,6 +33,9 @@ describe("findForbiddenApis", () => {
       "const url = location.href",
       "if (location.href==url) {}",
       "new XMLHttpRequest",
+      // CodeMirror's platform flags.
+      'const platform = browser.mac ? "mac" : browser.windows ? "win" : "linux"',
+      "if (browser.windows&&event.ctrlKey) {}",
     ].join(";");
     expect(findForbiddenApis(code)).toEqual([]);
   });
