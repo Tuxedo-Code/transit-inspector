@@ -1,10 +1,13 @@
-// The panel UI in a normal headless tab with the sample data (src/sources/dev-samples.ts).
+// The panel UI in a normal headless tab with the sample data (src/sources/dev-samples.ts). Runs in Chrome for
+// Testing, or in Firefox with E2E_BROWSER naming it (e2e/session.ts), there in Firefox's look.
 import { mkdir } from "node:fs/promises";
 import { resolve } from "node:path";
 import type { EditorView } from "@codemirror/view";
 import puppeteer, { type Browser, type KeyInput, type Page } from "puppeteer";
 import { createServer, type ViteDevServer } from "vite";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { firefoxExecutable } from "./firefox";
+import { IN_FIREFOX } from "./session";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const SCREENSHOTS = resolve(ROOT, "e2e", "screenshots");
@@ -22,8 +25,10 @@ beforeAll(async () => {
     logLevel: "error",
   });
   await vite.listen();
-  panelUrl = new URL("panel.html", vite.resolvedUrls?.local[0]).href;
-  browser = await puppeteer.launch({ headless: true });
+  panelUrl = new URL(IN_FIREFOX ? "panel.html?browser=firefox" : "panel.html", vite.resolvedUrls?.local[0]).href;
+  browser = await puppeteer.launch(
+    IN_FIREFOX ? { browser: "firefox", headless: true, executablePath: firefoxExecutable() } : { headless: true },
+  );
   await mkdir(SCREENSHOTS, { recursive: true });
 });
 
@@ -33,7 +38,7 @@ afterAll(async () => {
 });
 
 beforeEach(async () => {
-  shotPrefix = "";
+  shotPrefix = BASE_PREFIX;
   await page?.close();
   page = await browser.newPage();
   // 2x like a Retina display, so screenshots show what users see.
@@ -62,20 +67,39 @@ async function selectRow(name: string): Promise<void> {
   throw new Error(`No row named ${name}`);
 }
 
+type Look = "chromium" | "firefox";
+/** The look the panel loads with: Firefox's in Firefox, as the extension there has. */
+const BASE_LOOK: Look = IN_FIREFOX ? "firefox" : "chromium";
+/** The looks to screenshot: in Chrome both, so each is reviewed; in Firefox its own. */
+const LOOKS: Look[] = IN_FIREFOX ? ["firefox"] : ["chromium", "firefox"];
+/** Screenshots taken in Firefox start with `in-firefox-`, so they don't overwrite Chrome's. */
+const BASE_PREFIX = IN_FIREFOX ? "in-firefox-" : "";
+
 /** Prefixes the review screenshots of Firefox's look (see `showLook`). */
-let shotPrefix = "";
+let shotPrefix = BASE_PREFIX;
 
 const shotPath = (name: string) => resolve(SCREENSHOTS, `${shotPrefix}${name}.png`);
 
 /**
- * Shows the panel in Chromium's look (as loaded) or Firefox's (spec "Look and feel"), and names the screenshots after
- * it: Firefox's start with `firefox-look-`.
+ * Shows the panel in Chromium's look or Firefox's (spec "Look and feel"), and names the screenshots after it: in
+ * Chrome, Firefox's start with `firefox-look-`.
  */
-async function showLook(look: "chromium" | "firefox"): Promise<void> {
-  shotPrefix = look === "firefox" ? "firefox-look-" : "";
-  if (look === "chromium") return;
+async function showLook(look: Look): Promise<void> {
+  if (look === BASE_LOOK) return;
+  shotPrefix = "firefox-look-";
   await page.goto(`${panelUrl}?browser=firefox`);
   await page.waitForSelector("[data-browser=firefox] .request-list tbody tr");
+}
+
+/**
+ * Light or dark. Chrome emulates the OS setting. Puppeteer can't over WebDriver BiDi, so Firefox sets what real
+ * DevTools sets, the panel's `data-theme` (src/ui/theme.ts).
+ */
+async function setScheme(scheme: "light" | "dark"): Promise<void> {
+  if (!IN_FIREFOX) return page.emulateMediaFeatures([{ name: "prefers-color-scheme", value: scheme }]);
+  await page.evaluate((scheme) => {
+    document.documentElement.dataset.theme = scheme;
+  }, scheme);
 }
 
 /**
@@ -83,9 +107,45 @@ async function showLook(look: "chromium" | "firefox"): Promise<void> {
  * DOM's :hover is right), so the mouse first leaves the page.
  */
 async function screenshot(name: string): Promise<void> {
-  await page.mouse.move(-1, -1);
+  await mouseAway();
+  await settled();
   await page.screenshot({ path: shotPath(name) });
 }
+
+/**
+ * Waits two frames, so CodeMirror has measured what it drew: before that it places line numbers by estimated line
+ * heights, and Firefox can capture that first frame.
+ */
+const settled = () =>
+  page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+
+/**
+ * Moves the mouse where it hovers nothing: off the page in Chrome. Firefox refuses moves outside the viewport, so
+ * there it goes to the bottom left corner, below the request list's rows.
+ */
+async function mouseAway(): Promise<void> {
+  if (!IN_FIREFOX) return page.mouse.move(-1, -1);
+  const height = page.viewport()?.height ?? 0;
+  await page.mouse.move(0, height - 1);
+}
+
+/** A mouse position clamped to the viewport in Firefox, which refuses moves outside it (Chrome allows them). */
+function reachable(x: number, y: number): { x: number; y: number } {
+  if (!IN_FIREFOX) return { x, y };
+  const { width = 0, height = 0 } = page.viewport() ?? {};
+  return { x: Math.max(0, Math.min(x, width - 1)), y: Math.max(0, Math.min(y, height - 1)) };
+}
+
+/**
+ * What a copy in `selector` puts on the clipboard, read from a synthetic copy event (the real clipboard is shared with
+ * the OS). Read from the event's own `clipboardData`: Firefox's constructor copies the one passed in.
+ */
+const copyFrom = (selector: string) =>
+  page.$eval(selector, (content) => {
+    const event = new ClipboardEvent("copy", { clipboardData: new DataTransfer(), bubbles: true, cancelable: true });
+    content.dispatchEvent(event);
+    return event.clipboardData?.getData("text/plain") ?? "";
+  });
 
 const listPaneBox = () =>
   page.$eval(".list-pane", (pane) => {
@@ -106,7 +166,8 @@ async function dragSplitter(x: number): Promise<void> {
   const y = box.y + box.height / 2;
   await page.mouse.move(box.x + box.width / 2, y);
   await page.mouse.down();
-  await page.mouse.move(x, y, { steps: 5 });
+  const to = reachable(x, y);
+  await page.mouse.move(to.x, to.y, { steps: 5 });
   await page.mouse.up();
 }
 
@@ -116,7 +177,8 @@ async function dragViewerSplitter(y: number): Promise<void> {
   const x = box.x + box.width / 2;
   await page.mouse.move(x, box.y + box.height / 2);
   await page.mouse.down();
-  await page.mouse.move(x, y, { steps: 5 });
+  const to = reachable(x, y);
+  await page.mouse.move(to.x, to.y, { steps: 5 });
   await page.mouse.up();
 }
 
@@ -405,12 +467,7 @@ describe("detail view", () => {
     // Select all and copy gives the string itself, not its escaped EDN form.
     await page.click(".string-viewer .cm-content");
     await pressMod("a");
-    const copied = await page.$eval(".string-viewer .cm-content", (content) => {
-      const clipboardData = new DataTransfer();
-      content.dispatchEvent(new ClipboardEvent("copy", { clipboardData, bubbles: true, cancelable: true }));
-      return clipboardData.getData("text/plain");
-    });
-    expect(copied).toBe(trace.text);
+    expect(await copyFrom(".string-viewer .cm-content")).toBe(trace.text);
 
     // Follows the cursor onto another string, and keeps it when the cursor leaves strings.
     await clickInEdn("Card declined");
@@ -449,12 +506,7 @@ describe("detail view", () => {
     expect(await ednText()).not.toContain("13 lines");
     await page.click(".pane .cm-content");
     await pressMod("a");
-    const copied = await page.$eval(".pane .cm-content", (content) => {
-      const clipboardData = new DataTransfer();
-      content.dispatchEvent(new ClipboardEvent("copy", { clipboardData, bubbles: true, cancelable: true }));
-      return clipboardData.getData("text/plain");
-    });
-    expect(copied).toBe((await ednSelection()).doc);
+    expect(await copyFrom(".pane .cm-content")).toBe((await ednSelection()).doc);
 
     // Opens the viewer on its string, with the cursor in it.
     await page.click(".cm-string-chip");
@@ -604,11 +656,7 @@ describe("detail view", () => {
     await selectRow("large");
     await page.click(".pane .cm-content");
     await pressMod("a");
-    const copied = await page.$eval(".pane .cm-content", (content) => {
-      const clipboardData = new DataTransfer();
-      content.dispatchEvent(new ClipboardEvent("copy", { clipboardData, bubbles: true, cancelable: true }));
-      return clipboardData.getData("text/plain");
-    });
+    const copied = await copyFrom(".pane .cm-content");
     expect(copied.length).toBeGreaterThan(5_000_000);
     expect(copied.startsWith("{:report/rows [{:row/id 0")).toBe(true);
     expect(copied.endsWith(":row/amount 19999.50M}]}")).toBe(true);
@@ -1202,12 +1250,12 @@ describe("keyboard shortcuts", () => {
   });
 });
 
-describe.each(["chromium", "firefox"] as const)("screenshots for review (%s look)", (look) => {
+describe.each(LOOKS)("screenshots for review (%s look)", (look) => {
   beforeEach(() => showLook(look));
 
   for (const scheme of ["light", "dark"] as const) {
     it(`renders the keyboard shortcuts (${scheme})`, async () => {
-      await page.emulateMediaFeatures([{ name: "prefers-color-scheme", value: scheme }]);
+      await setScheme(scheme);
       await selectRow("42");
       await page.click("button[aria-label='Keyboard shortcuts']");
       await screenshot(`shortcuts-${scheme}`);
@@ -1218,17 +1266,17 @@ describe.each(["chromium", "firefox"] as const)("screenshots for review (%s look
 
   for (const scheme of ["light", "dark"] as const) {
     it(`renders the Keep log checkbox off, on, hovered and focused (${scheme})`, async () => {
-      await page.emulateMediaFeatures([{ name: "prefers-color-scheme", value: scheme }]);
+      await setScheme(scheme);
       const clip = { x: 0, y: 0, width: 520, height: look === "firefox" ? 30 : 28 };
       const shot = (state: string) => page.screenshot({ path: shotPath(`keep-log-${state}-${scheme}`), clip });
-      await page.mouse.move(-1, -1);
+      await mouseAway();
       await shot("off");
       await page.click(".checkbox input");
-      await page.mouse.move(-1, -1);
+      await mouseAway();
       await shot("on");
       await page.hover(".checkbox input");
       await shot("hover");
-      await page.mouse.move(-1, -1);
+      await mouseAway();
       // Keyboard focus: Tab from the Search button lands on the checkbox.
       await page.focus("button[aria-label=Search]");
       await page.keyboard.press("Tab");
@@ -1236,7 +1284,7 @@ describe.each(["chromium", "firefox"] as const)("screenshots for review (%s look
     });
 
     it(`renders the main states (${scheme})`, async () => {
-      await page.emulateMediaFeatures([{ name: "prefers-color-scheme", value: scheme }]);
+      await setScheme(scheme);
       await screenshot(`list-${scheme}`);
       await selectRow("42");
       await doubleClickEdn((await ednSelection()).doc.indexOf("{:order/id"), "left");

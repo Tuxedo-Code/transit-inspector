@@ -21,7 +21,7 @@ type Pref = string | number | boolean;
  * The Firefox binary: E2E_BROWSER if it names one (e2e/session.ts), else stable Firefox from Puppeteer's cache
  * (installed on first use).
  */
-function firefoxExecutable(): string {
+export function firefoxExecutable(): string {
   const chosen = process.env.E2E_BROWSER;
   if (IN_FIREFOX && chosen && chosen.toLowerCase() !== "firefox") return chosen;
   const cli = resolve(ROOT, "node_modules/.bin/puppeteer");
