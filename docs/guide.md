@@ -77,6 +77,7 @@ With the cursor on any string, Enter opens it too. Select and copy in the viewer
 - A request blocked by CORS is shown as received, with its status and body, because that's how Firefox reports it to extensions. Chrome shows it grayed.
 - On plain http to a host other than localhost, an image or favicon that got a non-image 404 is listed too, grayed: Firefox doesn't tell extensions what kind of request it was, and there it doesn't send the header the panel uses instead.
 - "Keep log" is independent of the Network panel's "Persist Logs" setting.
+- If you open the Transit tab while a page is still loading, the requests it makes in that moment may be missing, on a slow machine even from Firefox's own log. Reload the page to see them.
 
 ## Troubleshooting
 
