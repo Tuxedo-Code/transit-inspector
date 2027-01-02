@@ -1299,6 +1299,13 @@ button {
   content: none;
 }
 
+/* Keyboard focus as on "Disable Cache": a ring 2px out, with the background between (measured in Firefox 162). */
+[data-browser="firefox"] .checkbox input:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 4px var(--bg);
+}
+
 /* "Filter URLs": flat and as tall as the toolbar, a focus ring inside its edge. */
 [data-browser="firefox"] .filter {
   height: 28px;
