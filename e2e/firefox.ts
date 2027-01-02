@@ -558,21 +558,35 @@ export class FirefoxPanel {
   }
 
   async evaluate<T>(expression: string): Promise<T> {
+    // Errors are caught in the panel: a rejected promise comes back only as `topLevelAwaitRejected`, with no message.
+    const inPanel = `(async () => {
+      try {
+        return JSON.stringify({ value: await (${expression}) });
+      } catch (error) {
+        // Firefox's stack has no message: both.
+        return JSON.stringify({ error: String(error) + (error?.stack ? "\\n" + error.stack : "") });
+      }
+    })()`;
     const result = await this.firefox.evaluateInWindow<{ value?: string; exception?: string }>(`
       const { commands, target } = globalThis.__transitPages[${JSON.stringify(this.page)}];
       // \`mapped.await\`: the server awaits the returned promise. Wrapping top-level await in an async function is
       // the client's job, as the console does.
-      const response = await commands.scriptCommand.execute(
-        ${JSON.stringify(`(async () => JSON.stringify(await (${expression})) ?? "null")()`)},
-        { selectedTargetFront: target, mapped: { await: true } },
-      );
+      const response = await commands.scriptCommand.execute(${JSON.stringify(inPanel)}, {
+        selectedTargetFront: target,
+        mapped: { await: true },
+      });
       if (response.exceptionMessage) return { exception: String(response.exceptionMessage) };
       const value = response.result;
+      if (typeof value !== "string" && value?.typeName !== "longstractor") {
+        return { exception: "no result: " + JSON.stringify(Object.keys(response)) };
+      }
       // Long strings come back as a front to read from.
-      return { value: value?.typeName === "longstractor" ? await value.string() : value };
+      return { value: typeof value === "string" ? value : await value.string() };
     `);
     if (result.exception !== undefined) throw new Error(`In the panel: ${result.exception}`);
-    return JSON.parse(result.value as string) as T;
+    const envelope = JSON.parse(result.value as string) as { value?: T; error?: string };
+    if (envelope.error !== undefined) throw new Error(`In the panel: ${envelope.error}`);
+    return (envelope.value ?? null) as T;
   }
 
   /** Polls until the panel's visible text contains `text`. */

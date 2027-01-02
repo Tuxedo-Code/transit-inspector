@@ -33,7 +33,13 @@ afterAll(async () => {
 
 describe("the Transit panel in real DevTools", () => {
   it("lists Fetch/XHR requests made before it was opened, in start order", async () => {
-    await panel.waitFor(ROW_NAMES, sameList(ON_LOAD), 10_000);
+    await panel.waitFor(ROW_NAMES, sameList(ON_LOAD), 10_000).catch(async (error: Error) => {
+      // Say whether DevTools recorded them at all, so a CI failure can be diagnosed from its log.
+      const logged = await panel.evaluate<string[]>(
+        `new Promise((resolve) => chrome.devtools.network.getHAR((log) => resolve(log.entries.map((e) => e.request.url))))`,
+      );
+      throw new Error(`${error.message}. DevTools' log now: ${JSON.stringify(logged)}`);
+    });
   });
 
   it("grays out non-Transit requests", async () => {
