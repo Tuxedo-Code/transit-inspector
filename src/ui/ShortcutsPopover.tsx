@@ -13,11 +13,11 @@ export function ShortcutsPopover({ id }: { id: string }) {
     // DevTools forwards Esc from the panel's document (it toggles the Console drawer), whatever the page did with
     // it (docs/spec.md "Shortcut forwarding"), and then the browser doesn't close the popover either (verified in
     // Chrome 154). While the popover is open, Esc only closes it. Capture phase on the document: focus is on the
-    // "?" button or <body>, so the key never passes through the popover.
+    // "?" button or <body>, so the key never passes through the popover. Stopped but not prevented: Firefox
+    // DevTools toggles its split console on an Esc the panel prevented.
     const onKeyDown = (event: KeyboardEvent) => {
       const popover = ref.current;
       if (event.key !== "Escape" || !popover?.matches(":popover-open")) return;
-      event.preventDefault();
       event.stopPropagation();
       popover.hidePopover();
     };

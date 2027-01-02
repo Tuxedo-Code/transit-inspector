@@ -1,4 +1,4 @@
-import { defaultKeymap } from "@codemirror/commands";
+import { defaultKeymap, simplifySelection } from "@codemirror/commands";
 import { json } from "@codemirror/lang-json";
 import {
   bracketMatching,
@@ -9,7 +9,14 @@ import {
   syntaxHighlighting,
 } from "@codemirror/language";
 import { type Diagnostic, setDiagnostics } from "@codemirror/lint";
-import { highlightSelectionMatches, SearchQuery, search, searchKeymap, setSearchQuery } from "@codemirror/search";
+import {
+  closeSearchPanel,
+  highlightSelectionMatches,
+  SearchQuery,
+  search,
+  searchKeymap,
+  setSearchQuery,
+} from "@codemirror/search";
 import { EditorSelection, EditorState, type Extension, Prec } from "@codemirror/state";
 import {
   Decoration,
@@ -381,6 +388,18 @@ export function CodeView({ doc, language, wrap = false, diagnostics, forms, chip
     created.dom.addEventListener("keydown", (event) => {
       if (event.defaultPrevented) event.stopPropagation();
     });
+    // Firefox DevTools does the opposite with Esc: it toggles its split console when the panel prevented the key
+    // (docs/spec.md "Capture and navigation in Firefox", "Keys"), and CodeMirror prevents every key it handles. So
+    // the editor's own Esc commands (close the find bar, else collapse a multiple selection) run here, before
+    // CodeMirror sees the key, and the key is stopped but not prevented: Chrome DevTools doesn't see it either.
+    created.dom.addEventListener(
+      "keydown",
+      (event) => {
+        if (event.key !== "Escape" || event.isComposing) return;
+        if (closeSearchPanel(created) || simplifySelection(created)) event.stopPropagation();
+      },
+      { capture: true },
+    );
     view.current = created;
     return () => created.destroy();
   }, []);
