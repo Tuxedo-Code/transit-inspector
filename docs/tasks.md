@@ -427,11 +427,126 @@ From spec "Later". Not to be started until v1 is done:
   - How: on the PR branch, `npm run format` and check the diff is formatting only; commit it as `chore(deps-dev):`; then lint, typecheck, unit and e2e locally (Chrome and Brave). Merge by hand once CI is green (spec "Dependencies and supply chain").
   - Done when: merged with CI green.
   - Merged 2026-11-26 with CI green. Later dev-group bumps (#28) came through the usual Dependabot flow.
-- [ ] Firefox support ("maybe"; see spec "Supported browsers"):
-  - Check what Firefox's `devtools.network` HAR entries contain. If `_resourceType` is missing, find another way to tell Fetch/XHR apart, or list every request that carries Transit.
-  - Check the panel, CodeMirror and the clipboard fallback in Firefox DevTools, in both themes.
-  - Decide how to install it: temporary add-on via `about:debugging` (lost on restart), Developer Edition/Nightly with signing off, or free Mozilla signing.
-  - Decide how to test it automatically (Puppeteer's Firefox support doesn't cover DevTools panels; WebDriver BiDi or a manual checklist).
+- [~] Firefox support, step 1: the extension works in Firefox (spec "Supported browsers")
+  - Why: Transit apps are debugged in Firefox too. Decided 2026-12-29: AMO listing, Firefox DevTools' own look, and no Firefox release until step 2 is done. This step is merged, but nothing reaches Firefox users yet.
+  - What Firefox delivers, verified in the spike: spec "Capture and navigation in Firefox".
+  - Start here (handover, 2027-01-02). The items below are numbered by topic; this order avoids throwaway work:
+    1. Build (7): `dist-firefox/` with the gecko id, spec "Privacy" and the manifest pin first. Everything in Firefox needs it.
+    2. Firefox launch and panel helpers in `e2e/`, from the recipe in step 2.1: the first version of step 2.2's Firefox driver, not spike code. Use them for the three checks left from the spike (1).
+    3. The fixture recorder (1), on the same helpers.
+    4. Filter (2) and capture (3), test first on the fixtures.
+    5. Theme (5), then look (6), then docs (8) and the manual checklist.
+  - Read in Firefox's source and docs only, not yet checked in a browser:
+    - Requests are filtered with `ACCESS_WITHOUT_HOST_PERMISSIONS`, so no host permissions are needed. Restricted domains (AMO and similar) stay hidden.
+    - Manifest: MV3 signing requires `browser_specific_settings.gecko.id`. New AMO listings (since 2025-11-03) require `gecko.data_collection_permissions`; `{"required": ["none"]}` matches our promise. Chrome ignores the key. Our CSP is accepted as is. `devtools_page` shows an install warning about developer tools.
+  - How:
+    1. **Spike** (like T02, throwaway code): done 2027-01-02, with step 2's feasibility check. Findings in spec "Capture and navigation in Firefox". Left from it:
+       - Still to check: the clipboard fallback, which keys Firefox DevTools forwards from an extension panel (Esc toggles its split console; Cmd+F?; compare with spec "Shortcut forwarding"), and CSP violations at panel startup. They need real input or the browser console: check them with the first version of the Firefox driver (step 2.2).
+       - Write a script that records real `onRequestFinished` and `getHAR()` payloads into test fixtures. It drives Firefox the way the spike did (spec, "Automation"). The fixtures can be re-recorded with it and are never hand-edited. It records only traffic to `e2e/test-server.ts`, so no real cookies or headers from the maintainer's browsing end up in the repo. Cases: load, `pushState`, reload, a request waiting and one downloading during `getHAR()`, a closed port, an aborted request, a CORS-blocked response, "Persist Logs" on, and a plain-http host without `Sec-Fetch-Dest`.
+    2. **Fetch/XHR filter without `_resourceType`** (spec "Request capture rules"):
+       - Recommended rule: `Sec-Fetch-Dest: empty` on the request (fetch, XHR, beacon).
+       - Verified: `empty` on fetch and XHR, `document` and `image` on the rest. It's absent on plain http to a host name other than localhost. There, fall back to content type: skip documents, scripts, styles and media.
+       - Put the rule in spec "Request capture rules".
+    3. **Capture** ([src/har.ts](../src/har.ts), [src/sources/devtools.ts](../src/sources/devtools.ts)):
+       - Branch on what an entry or API provides, never on the user agent.
+       - Rules that differ, from the spike:
+         - Keep our own list from `onRequestFinished`. A `getHAR()` entry never replaces a row that event delivered, because `getHAR()` can be staler.
+         - Backfill from `getHAR()` once, on panel start. Bodies come from `content.text`, since its entries have no `getContent()`.
+         - Don't list status-0 entries from `getHAR()`: waiting and failed look alike there. Failures arrive through `onRequestFinished`.
+         - `onNavigated` means a real page load, but it can arrive after the new page's first requests. So on it, drop only rows that started before the new page did (`log.pages` start time), unless our "Keep log" is on.
+         - `pageref` can't tell page loads apart with Firefox's "Persist Logs" on, so compare start times instead.
+         - Ignore `getContent()`'s second argument in Firefox: it's the MIME type, not an encoding.
+       - `src/sources/source.ts` stays as it is, so the UI doesn't know which browser it is in.
+       - `HarEntry` in `src/har.ts` says it is "as Chrome produces it": mark `_resourceType` and `_error` as Chrome only.
+       - Unit tests run on the recorded Firefox fixtures.
+    4. ~~Truncated bodies~~: dropped. The spike found no truncation: 2 MB and 12 MB bodies arrived whole through both APIs.
+    5. **Theme:** [src/ui/theme.ts](../src/ui/theme.ts) also listens to `onThemeChanged`.
+    6. **Firefox look:**
+       - Measure Firefox's Network panel (colors, fonts, row height, toolbar, filter box, how it shows its persist-logs setting) through computed styles in the browser window's context. CDP can't do this, so use the Firefox helpers from "Start here".
+       - Add a Firefox palette to [src/panel.css](../src/panel.css), chosen by a `data-browser` attribute set at startup.
+       - The attribute comes from `location.protocol`: `moz-extension:` or `chrome-extension:`. `chrome.runtime.getManifest()` is out (the privacy tripwire forbids `chrome.runtime`), so is the user agent (see 3), and `themeName` can't tell the browsers apart in dark mode.
+       - Where the panel copies Network panel wording ("Keep log"), use Firefox's wording in Firefox, if the measurement shows a toolbar equivalent.
+       - In `npm run dev`, a query parameter selects the Firefox palette, so the UI suite can screenshot it.
+       - Update spec "Look and feel".
+    7. **Build:**
+       - One bundle, two manifests from the one source manifest:
+         - Vite builds `dist/` (Chromium) as today, with its single `outDir`.
+         - A small step after it copies `dist/` to `dist-firefox/` and writes the Firefox manifest there, so both get the same code.
+         - [build/manifest.ts](../build/manifest.ts) gets `firefoxManifest(manifest)`, unit-tested like `manifestWithVersion`.
+         - `npm run build` makes both folders, so e2e and `package` find them.
+       - The Firefox manifest adds `browser_specific_settings.gecko` (`id`, `strict_min_version`, `data_collection_permissions`). The minimum version is the first one with `data_collection_permissions` (140, ESR; check).
+       - Desktop only: no `gecko_android` key, since Firefox for Android has no DevTools. Check that AMO doesn't offer it on Android.
+       - `npm run package` makes both zips. Release asset names must not collide: the `store` job (PR #35) downloads `transit-inspector-*.zip` into one file, and a Firefox zip on the same release would match too. Keep the Chrome zip's name and narrow that pattern to the exact `transit-inspector-$VERSION.zip`. Name the new zip `transit-inspector-firefox-<version>.zip`.
+       - Change spec "Privacy" first. The manifest pin gets a second exact allowlist for the Firefox manifest. It checks the CSP string and `data_collection_permissions: {"required": ["none"]}` exactly, so the data declaration is pinned too.
+       - The tripwire in [build/privacy.ts](../build/privacy.ts) also catches the `browser.*` spellings (`browser.tabs`, `browser.runtime`, ...).
+    8. **Docs:** spec ("Supported browsers", "Capture and navigation", "Request capture rules", "Look and feel", "Privacy", "Stack and tooling") and guide "Limitations". README, PRIVACY.md and the AMO listing change in step 2, when Firefox ships.
+  - Done when:
+    - lint, typecheck and unit tests pass, the Firefox fixtures included;
+    - Chromium e2e passes unchanged in Chrome, Brave and Edge CI;
+    - a manual checklist passes in real Firefox, light and dark (including a live theme change): rows listed, Transit decoded, failures, reload, `pushState`, the Keep log equivalent, copy path, string viewer, search, shortcuts popover, a 2 MB body;
+    - screenshots of the Firefox palette look native next to Firefox's Network panel;
+    - nothing is published for Firefox.
+- [ ] Firefox support, step 2: automated Firefox tests, then the first release
+  - Depends on: step 1.
+  - Why: the Firefox-only code (the filter, failures, navigation) is only covered by real-DevTools tests, and Firefox ships only once they run in CI, like Chrome, Brave and Edge.
+  - How:
+    1. **Feasibility: done** (2027-01-02, during step 1's spike). A throwaway script opened Firefox DevTools, selected the Transit tab and read the real panel's rows, 5 runs in a row, about 1.2 s each. How: spec "Capture and navigation in Firefox", "Automation".
+       - The spike spoke WebDriver BiDi directly over Node's built-in `WebSocket`, with no new dependency.
+       - The driver can use Puppeteer's `browser: "firefox"` for the tab, if Puppeteer lets it send raw BiDi commands in the browser window's context (`moz:scope: "chrome"`). If not, it keeps the spike's direct connection.
+       - Marionette wasn't needed.
+       - Recipe, so the spike's code need not be kept:
+         - Launch Puppeteer's Firefox with `--remote-debugging-port <n> --remote-allow-system-access --profile <temp> --no-remote --new-instance` and `MOZ_REMOTE_ALLOW_SYSTEM_ACCESS=1`. The profile's `user.js` sets `devtools.chrome.enabled` and `devtools.toolbox.host: "bottom"`, and turns off the first-run pages.
+         - Firefox prints `WebDriver BiDi listening on ws://...` on stderr: connect to that URL plus `/session`, then send `session.new`.
+         - Install with `webExtension.install` (`{ type: "path", path }`); the manifest needs a gecko id.
+         - `browsingContext.getTree` with `"moz:scope": "chrome"` gives the browser window. `script.evaluate` there has `gBrowser`, `Services` and `ChromeUtils`, and `browsingContext.captureScreenshot` on it shows DevTools with the panel.
+         - DevTools modules: `require` comes from `ChromeUtils.importESModule("resource://devtools/shared/loader/Loader.sys.mjs")`. Then `require("devtools/client/framework/devtools").gDevTools.showToolboxForTab(gBrowser.selectedTab, { hostType: "bottom" })`; poll `toolbox.getAdditionalTools()` until the Transit tab is there, then `toolbox.selectTool(id)`.
+         - The panel: `require("devtools/shared/commands/commands-factory").CommandsFactory.forAddon(id)`, `targetCommand.startListening()`, and the target in `getAllTargets(ALL_TYPES)` whose `url` ends in `/panel.html`. `scriptCommand.execute(expr, { selectedTargetFront: target, mapped: { await: true } })` runs code in it.
+         - Return a JSON string from both evaluations: objects fail with "cyclic object value". Long strings come back as a long-string front (`typeName === "longstractor"`): read them with `await result.string()`. Panel exceptions are in `exceptionMessage`.
+         - Settings are prefs, set from the browser window: `devtools.theme` (`"light"`, `"dark"`), `devtools.netmonitor.persistlog`.
+    2. **One suite, two drivers:**
+       - Put what [e2e/devtools.ts](../e2e/devtools.ts) does behind one interface: `launchWithExtension`, `openPageWithTransitPanel`, `Panel.evaluate` and `waitFor`, `pressShortcut`, `showDevtoolsTab`, `setNetworkKeepLog`, CSP violations, the DevTools window screenshot, and the theme switch.
+       - Today's code becomes the Chromium driver, with no change in behavior. Add a Firefox driver.
+       - `E2E_BROWSER=firefox` (or a Firefox binary) selects it. [e2e/devtools.e2e.ts](../e2e/devtools.e2e.ts) keeps one copy of each test.
+    3. **Browser-specific tests:**
+       - Tests of how the panel fits Chrome DevTools (Cmd+F vs its search bar, Esc vs the Console drawer, the Network panel's "Keep log") run on Chromium only (`it.runIf`).
+       - Firefox gets its own version where step 1 found the panel must handle a key or setting (split console, persist logs).
+    4. **CSP proof** (spec "Privacy" item 4) on both drivers:
+       - Chromium keeps the `Audits` domain, which replays violations from panel startup.
+       - Firefox needs its own source that also catches startup violations, e.g. BiDi `log.entryAdded` on the panel's context.
+       - "A fetch on panel start fails the test" must hold in both browsers.
+    5. **UI suite in Firefox:**
+       - [e2e/ui.e2e.ts](../e2e/ui.e2e.ts) runs unchanged with `browser: "firefox"`, using the Firefox palette.
+       - Puppeteer marks `emulateMediaFeatures()` as Chrome-only over BiDi. For light and dark, use BiDi `emulation.setMediaFeaturesOverride`, or a theme pref at launch.
+    6. **CI:**
+       - A `firefox` job like `edge`, with Firefox from `npx puppeteer browsers install firefox` and its own screenshots artifact.
+       - `release` then needs `[check, edge, firefox]`.
+    7. **Release to AMO** (spec "Releases"):
+       - One-time setup by the maintainer:
+         - an AMO developer account;
+         - the first upload by hand from a release's Firefox zip and its source, which also reserves the gecko id;
+         - listing fields from a new `store/amo-listing.md`;
+         - API keys.
+       - An `amo` job after `release`, in an `amo` environment with the maintainer as required reviewer, for the same reasons as `chrome-web-store` (PR #35):
+         - it downloads the release's Firefox zip, plus a source archive of the tag (`git archive`);
+         - it runs `web-ext sign --channel listed --upload-source-code`;
+         - it ends once the version is submitted: listed versions wait for Mozilla's review, so check that the job neither hangs nor fails while review is pending (`--approval-timeout`).
+       - AMO has no keyless login, so the API key and secret are secrets in that environment. Record this exception to "no stored secret" in the spec.
+       - The release also attaches and attests the Firefox zip and the source archive. AMO signs the zip, so the installed `.xpi` differs from the attested bytes: say so in the spec.
+       - AMO reviewers rebuild from source, so `mise install && npm ci && npm run build` must reproduce `dist-firefox/`. Check it once, and write the steps in CONTRIBUTING.md.
+    8. **Docs:**
+       - spec "Testing", "Install", "Releases" and "Supported browsers" (Firefox becomes supported);
+       - README "Install" (AMO link; drop "Firefox isn't supported");
+       - guide;
+       - PRIVACY.md: Firefox's install warning, and what the data-collection declaration says;
+       - `store/amo-listing.md`;
+       - CONTRIBUTING.md "Commands";
+       - [e2e/AGENTS.md](../e2e/AGENTS.md): the Firefox driver's gotchas.
+  - Done when:
+    - Firefox UI and real-DevTools e2e pass 5 runs in a row locally and in CI;
+    - Chromium runs are unchanged;
+    - Firefox screenshots in light and dark look native;
+    - a merged release PR and one approval put the version on AMO with no other manual step;
+    - the README links the listing.
 - [x] Bug: a request in flight during a navigation shows "(failed)" and "No response body", or a stale size and time, although it succeeded
   - Cause: the rebuild on `onNavigated` (also fired by SPA `pushState`) reads `getHAR()`, which includes requests still in flight; their rows were kept and the finished entry from `onRequestFinished` was ignored as a duplicate.
   - Fix: requests still waiting (status 0, no `_error`) aren't listed (`isListed` in `src/har.ts`); `RequestStore.add` replaces a row with the same id, newest entry wins. What `getHAR()` holds mid-flight: spec "Capture and navigation".
