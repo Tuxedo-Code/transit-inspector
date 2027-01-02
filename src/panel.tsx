@@ -1,5 +1,5 @@
 import { render } from "preact";
-import { IN_FIREFOX } from "./browser";
+import { applyBrowserLook, IN_FIREFOX } from "./browser";
 import { devtoolsSource } from "./sources/devtools";
 import { firefoxSource } from "./sources/firefox";
 import { harSource } from "./sources/har-file";
@@ -17,6 +17,7 @@ async function pickSource(): Promise<Source> {
 }
 
 async function main() {
+  applyBrowserLook();
   followDevtoolsTheme();
   const store = new RequestStore();
   // Before the source starts, so its first rebuild already keeps earlier page loads DevTools kept.

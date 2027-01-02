@@ -121,6 +121,183 @@
   }
 }
 
+/*
+ * Firefox's palette, in Firefox (data-browser="firefox", set at startup; see src/browser.ts). Measured from Firefox
+ * 162's Network panel on macOS, light and dark, through computed styles; each value is a DevTools variable's, named
+ * where it isn't obvious. Sizes and shapes that differ are at the end of this file.
+ */
+:root[data-browser="firefox"] {
+  color-scheme: light;
+  /* --monospace-font-family: Menlo on macOS, Consolas on Windows, monospace on Linux. */
+  --code-font-family: Menlo, Consolas, monospace;
+
+  --bg: #ffffff;
+  --fg: #38383d;
+  --fg-subtle: #737373;
+  /* Its dimmed icon color: the Network panel has no disabled rows. */
+  --fg-disabled: rgb(135 135 137 / 90%);
+  --row-odd: rgb(247 247 247 / 80%);
+  --divider: #e0e0e2;
+  --toolbar-bg: #ffffff;
+  /* Its tab strips (the details pane's). */
+  --header-bg: #f9f9fa;
+  /* Its emphasized splitter color: Firefox's search results have no dash. */
+  --search-dash: #d7d7db;
+  --icon: rgb(12 12 13 / 80%);
+  --toggled: #0060df;
+  /* Its toggle buttons' hover: the text color at 14%. */
+  --hover: rgb(56 56 61 / 14%);
+  --ripple: rgb(56 56 61 / 14%);
+  --selected-row: #0074e8;
+  /* Its unfocused selection (--theme-selection-focus-background). */
+  --neutral-container: #ededf0;
+  /* Its menus (--theme-arrowpanel-background). */
+  --elevated-bg: #ffffff;
+  /* Its link color. */
+  --primary: #0060df;
+  /* The Console's error text. */
+  --error: #a4000f;
+  --selection: rgb(185 215 253);
+  /* Not in Firefox's Network panel: its link color at 15%, as Chrome's is its primary color at 15%. */
+  --selection-match: rgb(0 96 223 / 15%);
+  /* Its search results: Photon yellow 50 at 40% on white; the current one at 80%. */
+  --search-match: #fff699;
+  --search-match-current: #ffed33;
+
+  /* Its response preview's keys, and the Console's strings, numbers and booleans, and null. */
+  --token-key: rgb(0 116 232);
+  --token-string: rgb(221 0 169);
+  --token-number: #058b00;
+  --token-atom: #058b00;
+  --token-null: #5c5c5f;
+  /* Tags have no equivalent in Firefox's previews: its highlight purple. */
+  --token-tag: #003eaa;
+  --token-symbol: #38383d;
+  /* Firefox's previews draw braces in the object blue, which here would color every bracket like a key. */
+  --token-punctuation: #38383d;
+
+  /* Only Firefox's look uses these. */
+  --tab-fg: #0c0c0d;
+  --tab-selected-fg: #0060df;
+  --tab-hover: #ededf0;
+  --tab-line: #0a84ff;
+  --focus-ring: #0a84ff;
+  --table-header-bg: #f9f9fa;
+  --column-divider: #ededf0;
+  --row-hover: rgb(209 232 255 / 80%);
+  --selected-row-fg: #ffffff;
+  --button-hover: #ededf0;
+  --button-hover-fg: #2a2a2e;
+  --button-bg: rgb(12 12 13 / 5%);
+  --toggled-bg: rgb(0 96 223 / 5%);
+  --icon-dimmed: rgb(135 135 137 / 90%);
+  --separator: rgb(12 12 13 / 10%);
+  --popup-fg: #000000;
+  --popup-border: rgb(129 127 132);
+}
+
+:root[data-browser="firefox"][data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #232327;
+  --fg: #b1b1b3;
+  --fg-subtle: #939395;
+  --fg-disabled: rgb(147 147 149 / 90%);
+  --row-odd: rgb(255 255 255 / 5%);
+  --divider: #38383d;
+  --toolbar-bg: #232327;
+  --header-bg: #0c0c0d;
+  --search-dash: #4a4a4f;
+  --icon: rgb(249 249 250 / 70%);
+  --toggled: #75baff;
+  --hover: rgb(177 177 179 / 14%);
+  --ripple: rgb(177 177 179 / 14%);
+  --selected-row: #204e8a;
+  --neutral-container: #4a4a4f;
+  --elevated-bg: #4a4a4f;
+  --primary: #75bfff;
+  --error: #ffb3d2;
+  --selection: #353b48;
+  --selection-match: rgb(117 191 255 / 18%);
+  --search-match: #4f4b1f;
+  --search-match-current: #7b7217;
+
+  --token-key: rgb(117 191 255);
+  --token-string: rgb(255 125 233);
+  --token-number: #86de74;
+  --token-atom: #86de74;
+  --token-null: #939395;
+  --token-tag: #b98eff;
+  --token-symbol: #b1b1b3;
+  --token-punctuation: #b1b1b3;
+
+  --tab-fg: #b1b1b3;
+  --tab-selected-fg: #ffffff;
+  --tab-hover: #232327;
+  --table-header-bg: #18181a;
+  --column-divider: #38383d;
+  --row-hover: #353b48;
+  --button-hover: #4a4a4f;
+  --button-hover-fg: #d7d7db;
+  --button-bg: rgb(249 249 250 / 10%);
+  --toggled-bg: rgb(117 186 255 / 5%);
+  --icon-dimmed: rgb(147 147 149 / 90%);
+  --separator: rgb(249 249 250 / 20%);
+  --popup-fg: rgb(249 249 250);
+  --popup-border: #27272b;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root[data-browser="firefox"]:not([data-theme]) {
+    color-scheme: dark;
+    --bg: #232327;
+    --fg: #b1b1b3;
+    --fg-subtle: #939395;
+    --fg-disabled: rgb(147 147 149 / 90%);
+    --row-odd: rgb(255 255 255 / 5%);
+    --divider: #38383d;
+    --toolbar-bg: #232327;
+    --header-bg: #0c0c0d;
+    --search-dash: #4a4a4f;
+    --icon: rgb(249 249 250 / 70%);
+    --toggled: #75baff;
+    --hover: rgb(177 177 179 / 14%);
+    --ripple: rgb(177 177 179 / 14%);
+    --selected-row: #204e8a;
+    --neutral-container: #4a4a4f;
+    --elevated-bg: #4a4a4f;
+    --primary: #75bfff;
+    --error: #ffb3d2;
+    --selection: #353b48;
+    --selection-match: rgb(117 191 255 / 18%);
+    --search-match: #4f4b1f;
+    --search-match-current: #7b7217;
+
+    --token-key: rgb(117 191 255);
+    --token-string: rgb(255 125 233);
+    --token-number: #86de74;
+    --token-atom: #86de74;
+    --token-null: #939395;
+    --token-tag: #b98eff;
+    --token-symbol: #b1b1b3;
+    --token-punctuation: #b1b1b3;
+
+    --tab-fg: #b1b1b3;
+    --tab-selected-fg: #ffffff;
+    --tab-hover: #232327;
+    --table-header-bg: #18181a;
+    --column-divider: #38383d;
+    --row-hover: #353b48;
+    --button-hover: #4a4a4f;
+    --button-hover-fg: #d7d7db;
+    --button-bg: rgb(249 249 250 / 10%);
+    --toggled-bg: rgb(117 186 255 / 5%);
+    --icon-dimmed: rgb(147 147 149 / 90%);
+    --separator: rgb(249 249 250 / 20%);
+    --popup-fg: rgb(249 249 250);
+    --popup-border: #27272b;
+  }
+}
+
 * {
   box-sizing: border-box;
 }
@@ -1035,4 +1212,274 @@ button {
 
 .search-summary .message.error {
   color: var(--error);
+}
+
+/*
+ * Firefox's sizes and shapes, measured with its palette above (Firefox 162): an 11px UI font, a 29px toolbar with a
+ * flat filter box and a focus ring, 24px rows under a 25px header, tab strips with the selected tab's line on top,
+ * toggle buttons with a line below, flat 2px-radius buttons, native checkboxes and its menus' border and shadow.
+ */
+[data-browser="firefox"],
+[data-browser="firefox"] :is(body, #app) {
+  font-size: 11px;
+}
+
+[data-browser="firefox"] .toolbar {
+  height: 29px;
+  padding: 0 3px;
+}
+
+[data-browser="firefox"] .separator {
+  margin: 0 3px;
+  background: var(--separator);
+}
+
+[data-browser="firefox"] .icon-button {
+  width: 26px;
+  height: 20px;
+  border-radius: 2px;
+  color: var(--icon);
+}
+
+[data-browser="firefox"] .icon-button:hover:not(:disabled),
+[data-browser="firefox"] .text-button:hover {
+  background: var(--button-hover);
+  color: var(--button-hover-fg);
+}
+
+[data-browser="firefox"] .icon-button[aria-pressed="true"] {
+  color: var(--toggled);
+}
+
+[data-browser="firefox"] .shortcuts {
+  top: 30px;
+  padding: 6px 12px;
+  border: 1px solid var(--popup-border);
+  border-radius: 3.5px;
+  color: var(--popup-fg);
+  box-shadow: 0 0 4px rgb(24 26 27 / 20%);
+}
+
+[data-browser="firefox"] .shortcuts h2 {
+  font-size: 11px;
+}
+
+[data-browser="firefox"] .shortcuts dt,
+[data-browser="firefox"] .shortcuts dd {
+  min-height: 24px;
+}
+
+/* Firefox's menus write shortcuts as text; the caps keep the one layout, in its button background. */
+[data-browser="firefox"] .shortcuts kbd {
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 2px;
+  background: var(--button-bg);
+  color: inherit;
+  font: 11px / 16px var(--ui-font-family);
+}
+
+/* Like the Network panel's "Disable Cache": a native checkbox, its label in the text color. */
+[data-browser="firefox"] .checkbox {
+  height: 24px;
+  padding-right: 4px;
+  color: var(--fg);
+}
+
+[data-browser="firefox"] .checkbox input {
+  width: 14px;
+  height: 14px;
+  margin: 0 4px 0 2px;
+  accent-color: auto;
+}
+
+[data-browser="firefox"] .checkbox input:is(:hover, :active, :focus-visible)::before,
+[data-browser="firefox"] .checkbox input:is(:hover, :active, :focus-visible)::after {
+  content: none;
+}
+
+/* "Filter URLs": flat and as tall as the toolbar, a focus ring inside its edge. */
+[data-browser="firefox"] .filter {
+  height: 28px;
+  padding: 0 4px;
+  border: none;
+  border-radius: 0;
+  background: none;
+  color: var(--icon-dimmed);
+}
+
+[data-browser="firefox"] .filter:focus-within,
+[data-browser="firefox"] .search-field:focus-within {
+  background: none;
+  box-shadow: none;
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
+[data-browser="firefox"] :is(.filter, .search-field) input::placeholder {
+  color: var(--fg-subtle);
+  opacity: 1;
+}
+
+[data-browser="firefox"] .request-list {
+  scroll-padding-top: 25px;
+}
+
+[data-browser="firefox"] .request-list th {
+  height: 25px;
+  padding: 1px 4px 1px 5px;
+  background: var(--table-header-bg);
+}
+
+[data-browser="firefox"] .request-list td {
+  height: 24px;
+  padding: 0 4px 0 5px;
+  line-height: 24px;
+}
+
+[data-browser="firefox"] .request-list th + th,
+[data-browser="firefox"] .request-list td + td {
+  border-left-color: var(--column-divider);
+}
+
+[data-browser="firefox"] .request-list tbody tr.selectable:hover {
+  background: var(--row-hover);
+}
+
+[data-browser="firefox"] .request-list tbody tr.selected,
+[data-browser="firefox"] .request-list tbody tr.selected:hover {
+  background: var(--selected-row);
+  color: var(--selected-row-fg);
+}
+
+/* Tab strips: the details pane's, and the Search pane's, which lines up with the toolbar beside it. */
+[data-browser="firefox"] :is(.tab-bar, .search-header) {
+  height: 25px;
+  padding: 0;
+  background: var(--header-bg);
+}
+
+[data-browser="firefox"] .search-header {
+  height: 29px;
+}
+
+[data-browser="firefox"] .tab {
+  padding: 0 10px;
+  color: var(--tab-fg);
+  font-size: 12px;
+}
+
+[data-browser="firefox"] .tab:hover {
+  background: var(--tab-hover);
+}
+
+[data-browser="firefox"] .tab.selected {
+  color: var(--tab-selected-fg);
+  font-weight: normal;
+}
+
+[data-browser="firefox"] .tab.selected::after {
+  top: 0;
+  right: 0;
+  bottom: auto;
+  left: 0;
+  border-radius: 0;
+  background: var(--tab-line);
+}
+
+/* The view mode, like the Network panel's type filters ("All", "HTML", ...). */
+[data-browser="firefox"] .segmented {
+  gap: 0;
+}
+
+[data-browser="firefox"] .segmented button {
+  height: 20px;
+  margin: 1px;
+  padding: 1px 6px;
+  border-top: 2px solid transparent;
+  border-bottom: 2px solid transparent;
+  border-radius: 2px;
+  color: var(--fg);
+}
+
+[data-browser="firefox"] .segmented button:hover {
+  background: var(--hover);
+  color: var(--fg);
+}
+
+[data-browser="firefox"] .segmented button.selected {
+  border-bottom-color: var(--toggled);
+  background: var(--toggled-bg);
+  color: var(--toggled);
+}
+
+[data-browser="firefox"] .segmented button.selected:hover {
+  border-bottom-color: currentColor;
+  background: var(--hover);
+  color: var(--fg);
+}
+
+/* "Copy path", like the details pane's "Block" and "Resend". */
+[data-browser="firefox"] .text-button {
+  height: 19px;
+  padding: 0 2px;
+  border: none;
+  border-radius: 2px;
+  color: var(--fg);
+}
+
+[data-browser="firefox"] .search-query {
+  height: 29px;
+  padding-right: 3px;
+}
+
+[data-browser="firefox"] .search-field {
+  height: 28px;
+  margin-left: 0;
+  padding: 0 2px 0 4px;
+  border-radius: 0;
+  background: none;
+  color: var(--icon-dimmed);
+}
+
+[data-browser="firefox"] .field-button {
+  border-radius: 2px;
+}
+
+/* The find bar, like the filter box and the buttons above. */
+[data-browser="firefox"] .cm-panel.cm-search {
+  min-height: 29px;
+  font-size: 11px;
+}
+
+[data-browser="firefox"] .cm-editor .cm-textfield {
+  height: 24px;
+  padding: 0 4px;
+  border: none;
+  border-radius: 0;
+  background: none;
+}
+
+[data-browser="firefox"] .cm-editor .cm-textfield:focus {
+  background: none;
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
+[data-browser="firefox"] .cm-editor :is(.cm-button, .cm-button:active) {
+  height: 19px;
+  padding: 0 4px;
+  border: none;
+  border-radius: 2px;
+  color: var(--fg);
+}
+
+[data-browser="firefox"] .cm-editor .cm-button:hover {
+  background: var(--button-hover);
+  color: var(--button-hover-fg);
+}
+
+[data-browser="firefox"] .cm-panel.cm-search input[type="checkbox"] {
+  accent-color: auto;
 }

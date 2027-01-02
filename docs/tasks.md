@@ -483,9 +483,23 @@ From spec "Later". Not to be started until v1 is done:
   - Progress (2027-01-02):
     - Build (7) done: `dist-firefox/`, gecko id `transit-inspector@tuxedocode.dk` (maintainer to confirm before the first AMO upload: it is permanent then), Firefox manifest pin, `browser.*` in the tripwire. `web-ext lint`: 0 errors; warnings are transit-js's dead `eval`s, one `innerHTML` in a dependency, and Android's minimum version for `data_collection_permissions` (142): leave Android unticked on AMO.
     - Firefox driver: `e2e/firefox.ts` (`Firefox.launch`, `openPageWithTransitPanel`, `FirefoxPanel.evaluate`/`waitFor`, `pressKey`, `focusPanel`, `setPref`, `cspViolations`, `screenshot`). Gotchas in `e2e/AGENTS.md`. Stable Firefox from Puppeteer's cache, or `E2E_FIREFOX`.
-    - The three checks left from the spike are done (spec "Capture and navigation in Firefox", "Keys", "Clipboard", "CSP"). To fix in Firefox: an Esc the panel handles with `preventDefault()` also toggles the split console (the shortcuts popover, CodeMirror's find bar). Needs a selected row to test, so after (2) and (3).
+    - The three checks left from the spike are done (spec "Capture and navigation in Firefox", "Keys", "Clipboard", "CSP"). Fixed since: an Esc the panel handles no longer toggles Firefox's split console (the shortcuts popover, CodeMirror's find bar); checked in real Firefox.
     - Fixtures (1): `node e2e/record-firefox-fixtures.ts [scenario...]` (after `npm run build`); each event has its arrival time `at`. The `backfill` scenario records in `devtools.html`, so the recorder is the first subscriber.
     - Filter (2) and capture (3) done: `isFetchOrXhr`, `documentKind` in `src/har.ts`, `src/sources/firefox.ts`, replay tests in `src/sources/firefox.test.ts`. Real Firefox: load, pushState, reload and backfill correct 5 runs in a row; Chromium e2e unchanged (Chrome 72/72, Brave 20/20). Two changes to the plan above, both in the spec: the page-load boundary is the document request, not `log.pages` (its start stays the first load's with Persist Logs, and it's empty after a reload); and backfill reads `getHAR()` four times, since the first answer can be empty. The source is picked from `location.protocol` (`src/browser.ts`), because what `onNavigated` means can't be seen from an entry.
+    - Theme (5) done: a live theme change is followed both ways in real Firefox.
+    - Look (6) done: Firefox's palette, sizes and shapes in `src/panel.css` under `[data-browser="firefox"]`, measured from Firefox 162's Network panel, response preview, Console previews, toolbox menu and details buttons (spec "Look and feel"). The filter says "Filter URLs"; "Keep log" keeps its name, as Firefox's "Persist Logs" isn't in its toolbar. The UI suite screenshots both looks (`firefox-look-*.png`, 78/78 with Chrome). The real panel in Firefox, light and dark, lines up with its Network panel: toolbar, header and row heights, selection colors.
+    - Docs (8) done: spec "Look and feel", guide "Limitations" ("In Firefox").
+    - Left: the manual checklist below in real Firefox, and Edge CI on the PR.
+  - Manual checklist (maintainer, before marking this done; step 2 replaces it with automated tests):
+    1. `npm run build`, then in Firefox 140 or later open `about:debugging#/runtime/this-firefox`, "Load Temporary Add-on…", and pick `dist-firefox/manifest.json`.
+    2. Open an app that sends Transit (with a long or multi-line string and a body of about 2 MB), open DevTools and the Transit tab. In light, then dark:
+       - Transit rows are listed, others grayed; a failed request (e.g. a stopped server) is grayed; a selected row decodes to EDN, and the 2 MB body opens and scrolls smoothly;
+       - reload clears the list, a `pushState` route change doesn't; with "Keep log" on, a reload keeps the rows;
+       - "Copy path" puts the path on the clipboard; a string's chip opens the string viewer;
+       - Cmd+F in the EDN view opens its find bar, Cmd+F outside it opens the Search pane and a search finds matches; Esc closes the find bar without opening the split console;
+       - the "?" popover lists the shortcuts and closes with Esc;
+       - switching DevTools' theme in its settings repaints the panel at once.
+    3. The panel looks at home next to the Network panel in both themes.
   - Done when:
     - lint, typecheck and unit tests pass, the Firefox fixtures included;
     - Chromium e2e passes unchanged in Chrome, Brave and Edge CI;
@@ -529,7 +543,7 @@ From spec "Later". Not to be started until v1 is done:
     7. **Release to AMO** (spec "Releases"):
        - One-time setup by the maintainer:
          - an AMO developer account;
-         - the first upload by hand from a release's Firefox zip and its source, which also reserves the gecko id;
+         - the first upload by hand from a release's Firefox zip and its source, which also reserves the gecko id (`transit-inspector@tuxedocode.dk` in `build/manifest.ts`: confirm it first, it is permanent then). Leave Firefox for Android unticked: it has no DevTools, and `web-ext lint` warns that Android needs 142 for `data_collection_permissions`;
          - listing fields from a new `store/amo-listing.md`;
          - API keys.
        - An `amo` job after `release`, in an `amo` environment with the maintainer as required reviewer, for the same reasons as `chrome-web-store` (PR #35):
@@ -537,6 +551,7 @@ From spec "Later". Not to be started until v1 is done:
          - it runs `web-ext sign --channel listed --upload-source-code`;
          - it ends once the version is submitted: listed versions wait for Mozilla's review, so check that the job neither hangs nor fails while review is pending (`--approval-timeout`).
        - AMO has no keyless login, so the API key and secret are secrets in that environment. Record this exception to "no stored secret" in the spec.
+       - Before the release attaches the Firefox zip (`transit-inspector-firefox-<version>.zip`), narrow the `store` job's download pattern `transit-inspector-*.zip` to the exact `transit-inspector-$VERSION.zip`, or it matches both zips.
        - The release also attaches and attests the Firefox zip and the source archive. AMO signs the zip, so the installed `.xpi` differs from the attested bytes: say so in the spec.
        - AMO reviewers rebuild from source, so `mise install && npm ci && npm run build` must reproduce `dist-firefox/`. Check it once, and write the steps in CONTRIBUTING.md.
     8. **Docs:**
