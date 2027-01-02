@@ -480,6 +480,10 @@ From spec "Later". Not to be started until v1 is done:
        - Change spec "Privacy" first. The manifest pin gets a second exact allowlist for the Firefox manifest. It checks the CSP string and `data_collection_permissions: {"required": ["none"]}` exactly, so the data declaration is pinned too.
        - The tripwire in [build/privacy.ts](../build/privacy.ts) also catches the `browser.*` spellings (`browser.tabs`, `browser.runtime`, ...).
     8. **Docs:** spec ("Supported browsers", "Capture and navigation", "Request capture rules", "Look and feel", "Privacy", "Stack and tooling") and guide "Limitations". README, PRIVACY.md and the AMO listing change in step 2, when Firefox ships.
+  - Progress (2027-01-02):
+    - Build (7) done: `dist-firefox/`, gecko id `transit-inspector@tuxedocode.dk` (maintainer to confirm before the first AMO upload: it is permanent then), Firefox manifest pin, `browser.*` in the tripwire. `web-ext lint`: 0 errors; warnings are transit-js's dead `eval`s, one `innerHTML` in a dependency, and Android's minimum version for `data_collection_permissions` (142): leave Android unticked on AMO.
+    - Firefox driver: `e2e/firefox.ts` (`Firefox.launch`, `openPageWithTransitPanel`, `FirefoxPanel.evaluate`/`waitFor`, `pressKey`, `focusPanel`, `setPref`, `cspViolations`, `screenshot`). Gotchas in `e2e/AGENTS.md`. Stable Firefox from Puppeteer's cache, or `E2E_FIREFOX`.
+    - The three checks left from the spike are done (spec "Capture and navigation in Firefox", "Keys", "Clipboard", "CSP"). To fix in Firefox: an Esc the panel handles with `preventDefault()` also toggles the split console (the shortcuts popover, CodeMirror's find bar). Needs a selected row to test, so after (2) and (3).
   - Done when:
     - lint, typecheck and unit tests pass, the Firefox fixtures included;
     - Chromium e2e passes unchanged in Chrome, Brave and Edge CI;

@@ -117,7 +117,12 @@ Not built yet ([tasks.md](tasks.md) "Firefox support, step 1"); these are the fa
   - `getHAR()` drops earlier page loads on reload. With the Network panel's "Persist Logs" on it keeps them, but lists a single page, and every entry has that page's `pageref`, so `pageref` can't tell the loads apart. Page ids also change on every call.
 - **Theme:** `themeName` is `light` or `dark`. `onThemeChanged` exists and `setThemeChangeHandler` doesn't, so today the panel keeps its starting theme when DevTools' theme changes.
 - `panels.create` with an empty icon path works; the tab shows the extension's icon.
-- **Not checked yet:** the clipboard fallback, which keys Firefox DevTools forwards from the panel (Esc, Cmd+F), and CSP violations at panel startup. Each needs real input or the browser console, which the Firefox driver (step 2) will provide.
+- **Keys** (checked with real key input, Firefox 162), unlike Chrome's "Shortcut forwarding":
+  - Esc toggles the split console only when the panel calls `preventDefault()` on its `keydown`; stopping its propagation changes nothing. An Esc the panel leaves alone does nothing in DevTools. So every Esc the panel or CodeMirror handles (closing the shortcuts popover, closing the editor's find bar) also opens or closes the split console.
+  - Cmd+F (Ctrl+F), Cmd+G, Cmd+Shift+F and the fold keys reach the panel, and DevTools does nothing with them, prevented or not.
+  - Cmd+[ and Cmd+] (switch tool) and F1 (settings) go to DevTools before the panel sees them.
+- **Clipboard:** `navigator.clipboard.writeText` works after a real click or key in the panel, and so does the `execCommand("copy")` fallback. Without user activation, both fail.
+- **CSP:** the panel raises no CSP violations at startup or while idle. Violations are logged to the browser console (categories `CSP_*`) but not tied to the panel's window; a fetch and an image from the panel were blocked and logged, and never reached the server.
 - **Automation** (step 2's feasibility, 5 runs in a row, about 1.2 s each):
   - Firefox runs with WebDriver BiDi and system access (`--remote-allow-system-access`). The extension is installed as a temporary add-on (`webExtension.install`).
   - Code in the browser window opens DevTools (`gDevTools.showToolboxForTab`) and selects the Transit tab.
