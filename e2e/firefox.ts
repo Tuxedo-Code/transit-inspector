@@ -176,12 +176,9 @@ export class Firefox {
         "--remote-allow-system-access",
         "--profile",
         profile,
+        // No `--width 1600`: Firefox on Linux opens "1600" as a URL (http://0.0.6.64/). See `resizeTo` below.
         "--no-remote",
         "--new-instance",
-        "--width",
-        "1600",
-        "--height",
-        "1000",
       ],
       { env: { ...process.env, MOZ_REMOTE_ALLOW_SYSTEM_ACCESS: "1" }, stdio: ["ignore", "ignore", "pipe"] },
     );
@@ -199,7 +196,7 @@ export class Firefox {
         "moz:scope": "chrome",
       });
       const tabs = await bidi.send<{ contexts: { context: string }[] }>("browsingContext.getTree");
-      return new Firefox({
+      const browser = new Firefox({
         bidi,
         process: firefox,
         profile,
@@ -207,6 +204,8 @@ export class Firefox {
         tab: (tabs.contexts[0] as { context: string }).context,
         addonId: extension,
       });
+      await browser.evaluateInWindow("window.resizeTo(1600, 1000);");
+      return browser;
     } catch (error) {
       cleanUp();
       throw error;
