@@ -13,21 +13,22 @@ const OUT = resolve(import.meta.dirname, "..", "src", "sources", "fixtures", "fi
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /**
- * Installed in the panel: appends every event the panel receives, in arrival order. `getHAR()` is read where the
- * DevTools source reads it (on start and on `onNavigated`), plus whenever a scenario calls `__snapshot(reason)`.
+ * Installed in the panel: appends every event the panel receives, in arrival order, with its arrival time (`at`,
+ * the panel's `Date.now()`, the clock of the entries' `startedDateTime`). `getHAR()` is read on start and on
+ * `onNavigated`, plus whenever a scenario calls `__snapshot(reason)`.
  */
 const RECORDER = `(() => {
   const network = chrome.devtools.network;
   const events = [];
   const copy = (value) => JSON.parse(JSON.stringify(value));
-  const snapshot = (reason) => network.getHAR((log) => events.push({ type: "har", reason, log: copy(log) }));
+  const snapshot = (reason) => network.getHAR((log) => events.push({ type: "har", at: Date.now(), reason, log: copy(log) }));
   network.onRequestFinished.addListener((request) => {
-    const event = { type: "finished", entry: copy(request), hasGetContent: typeof request.getContent === "function" };
+    const event = { type: "finished", at: Date.now(), entry: copy(request), hasGetContent: typeof request.getContent === "function" };
     events.push(event);
     if (event.hasGetContent) request.getContent((content, second) => { event.content = [content ?? null, second ?? null]; });
   });
   network.onNavigated.addListener((url) => {
-    events.push({ type: "navigated", url });
+    events.push({ type: "navigated", at: Date.now(), url });
     snapshot("navigated");
   });
   window.__events = events;

@@ -93,7 +93,7 @@ export class RequestStore implements Sink {
   private ingest(entries: RawEntry[], replaceKnown: boolean): void {
     const generation = this.generation;
     for (const raw of entries) {
-      if (!isListed(raw.entry)) continue;
+      if (!isListed(raw)) continue;
       const id = entryId(raw.entry);
       if (this.cleared.has(id) || (!replaceKnown && this.known.has(id))) continue;
       this.arrive(id);

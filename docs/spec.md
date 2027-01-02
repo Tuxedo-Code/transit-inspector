@@ -70,7 +70,7 @@ Binding, like the non-goals. Changing the promise, or loosening any of the enfor
 - `devtools.html` registers the panel with `chrome.devtools.panels.create("Transit", ...)` pointing at `panel.html`.
 - The panel reads traffic from `chrome.devtools.network` (`onRequestFinished`, `getHAR`, `request.getContent()`, `onNavigated`).
 - **Data source boundary.** The UI consumes requests through a small interface with two implementations:
-  - DevTools source: wraps `chrome.devtools.network`.
+  - DevTools source: wraps `chrome.devtools.network`, in a Chromium and a Firefox version (see "Capture and navigation in Firefox"). The UI doesn't know which browser it runs in.
   - Sample data source: loads recorded requests from HAR files.
 
   The whole UI therefore runs in a normal browser tab with hot reload and is testable without DevTools. Only the DevTools source needs DevTools to test.
@@ -94,11 +94,21 @@ Binding, like the non-goals. Changing the promise, or loosening any of the enfor
   - With the Network panel's own "Keep log" on, `getHAR()` keeps every earlier page load too (verified in Chrome 154). Each entry's `pageref` names its page load; `log.pages` has one page per real load, listed newest first, and `pushState` adds none. By the time `onNavigated` fires, `getHAR()` already lists the new page. The source passes the newest page (by start time) along with the rebuilt list, and our own "Keep log" decides what to keep (see "Request capture rules").
 - Request payload: `request.postData.text`. Response body: `getContent((content, encoding))`, where `encoding` is `""` for text.
 
-### Capture and navigation in Firefox (verified in the Firefox spike, Firefox 160)
+### Capture and navigation in Firefox (verified in Firefox 160 and 162)
 
-Not built yet ([tasks.md](tasks.md) "Firefox support, step 1"); these are the facts the Firefox rules will rest on. Recorded against `e2e/test-server.ts` with the current build; on the same page, the panel lists nothing in Firefox today, because no entry has `_resourceType`.
+Built in `src/sources/firefox.ts` ([tasks.md](tasks.md) "Firefox support, step 1"). The facts below come from the spike and from the recorded fixtures (`src/sources/fixtures/firefox/`, made by `node e2e/record-firefox-fixtures.ts` against `e2e/test-server.ts`), and where noted from Firefox's own source (`toolbox.js`, `netmonitor/src/api.js`, `ExtensionParent.sys.mjs`).
+
+**How the panel captures in Firefox.** Chrome's approach, rebuilding from `getHAR()` on `onNavigated`, doesn't work there (below), so the Firefox source keeps its own log and gives the store the same `add` and `replace` calls:
+- `onRequestFinished` is the record: every finished request, failures included. A `getHAR()` entry never replaces one of its entries.
+- `getHAR()` only backfills: on panel start, then again 250 ms, 1 s and 3 s later, because the first answer can be empty.
+- A page load starts at its document request. On `onNavigated(url)`, the new page's start is the start of the document request for that URL (ignoring the hash) that began after the previous `onNavigated` arrived. It may arrive before or after the event, so the source waits up to 2 s for it; if none comes (a page restored from the back/forward cache makes no request), the event's arrival time is used. On panel start, the newest `Sec-Fetch-Dest: document` request in `getHAR()` is the current page's.
+- Entries get the id of the page load they started in, and the store gets that id with the log, so its "Keep log" rules are the same as in Chrome ("Request capture rules").
+- Which source runs is decided once, from the panel's URL scheme (`moz-extension:`, `src/browser.ts`): what `onNavigated` means can't be seen from any entry. Everything else is decided per entry (the filter, failures, bodies).
+
+**What Firefox delivers:**
 
 - **Works without the Network panel.** `onRequestFinished` fires, and `getHAR()` backfills requests made while DevTools was open but before the Transit tab was first opened. A listener added late gets no replay of earlier requests.
+- **Backfill is late** (Firefox 162). Unless the Network panel is open, the first add-on call creates DevTools' network log for add-ons and connects it. A `getHAR()` right then returns nothing; the earlier requests, with bodies, arrive about 110 ms later (107 requests, 3 runs), and the same call then returns them all. They aren't replayed through `onRequestFinished`, and requests finishing during that connect are never delivered to it either (it drops events while it has no listener), so only a later `getHAR()` has them.
 - **Entries:**
   - no `_resourceType`; only `_securityState` and `_priority` are added;
   - request headers carry `Sec-Fetch-Dest`: `empty` for fetch and XHR, `document`, `image` and so on. Firefox sends it only to potentially trustworthy origins: present on `127.0.0.1`, absent on plain http to another host name.
@@ -111,10 +121,11 @@ Not built yet ([tasks.md](tasks.md) "Firefox support, step 1"); these are the fa
   - in `getHAR()`, a request still waiting for its response looks the same: status 0, `time` 0;
   - a cross-origin response blocked by CORS is reported as received, status 200 with its body (Chrome reports it as failed).
 - **Navigation:**
-  - `onNavigated` fires on real page loads only, not on `pushState`;
+  - `onNavigated` fires on real page loads only, not on `pushState`, and only at the top-level `dom-complete`, the page's load event (Firefox's source). The new page's first requests start before it, and often finish before it reaches the panel: after a reload, the new document started 41 ms and its fetches 26 ms before `onNavigated` arrived;
   - it may come before or after the new page's `onRequestFinished` events (both seen);
-  - `getHAR()` can be staler than events already delivered. Once, a POST that had already finished with 200 was still status 0 in `getHAR()` when `onNavigated` fired, so rebuilding from it dropped the finished row. Rebuilding on `onNavigated` the Chrome way is therefore unreliable in Firefox;
-  - `getHAR()` drops earlier page loads on reload. With the Network panel's "Persist Logs" on it keeps them, but lists a single page, and every entry has that page's `pageref`, so `pageref` can't tell the loads apart. Page ids also change on every call.
+  - `getHAR()` can be staler than events already delivered. Once, a POST that had already finished with 200 was still status 0 in `getHAR()` when `onNavigated` fired, so rebuilding from it dropped the finished row. After a reload it was empty when `onNavigated` arrived. Rebuilding on `onNavigated` the Chrome way is therefore unreliable in Firefox;
+  - `getHAR()` drops earlier page loads on reload. With the Network panel's "Persist Logs" on it keeps them, but lists a single page, and every entry has that page's `pageref`, so `pageref` can't tell the loads apart. That page's start time stays the first load's, so `log.pages` can't date the current load either. Page ids also change on every call;
+  - `onRequestFinished` entries have no `pageref` (Firefox deletes it).
 - **Theme:** `themeName` is `light` or `dark`. `onThemeChanged` exists and `setThemeChangeHandler` doesn't, so today the panel keeps its starting theme when DevTools' theme changes.
 - `panels.create` with an empty icon path works; the tab shows the extension's icon.
 - **Keys** (checked with real key input, Firefox 162), unlike Chrome's "Shortcut forwarding":
@@ -132,7 +143,9 @@ Not built yet ([tasks.md](tasks.md) "Firefox support, step 1"); these are the fa
 
 ## Request capture rules
 
-- **Only Fetch/XHR requests are listed** (HAR `_resourceType` is `"fetch"` or `"xhr"`; verified). Everything else is ignored entirely.
+- **Only Fetch/XHR requests are listed** (HAR `_resourceType` is `"fetch"` or `"xhr"`; verified). Everything else is ignored entirely. Firefox has no `_resourceType` (`isFetchOrXhr` in `src/har.ts`):
+  - the request's `Sec-Fetch-Dest` is `empty` (fetch, XHR, beacons);
+  - without that header (Firefox sends it only to potentially trustworthy origins, so not on plain http to a host name other than localhost), any response that isn't a document, script, style or media. There an image or favicon answered with a non-image 404 is listed too (grayed).
 - **Transit detection** (either is enough):
   - content type `application/transit+json` (any parameters, e.g. charset), or
   - body sniffing: valid JSON containing Transit markers (`"^ "`, `"~:"`, `"~#"`, etc.), to catch Transit served as `application/json`.
