@@ -3,6 +3,7 @@ import type { Body, RequestRow } from "../model";
 import {
   compileQuery,
   findMatches,
+  invalidPatternMessage,
   type Query,
   type RequestMatches,
   searchableText,
@@ -55,7 +56,19 @@ describe("compileQuery", () => {
   });
 
   it("reports an invalid pattern", () => {
-    expect(compileQuery({ text: "(", caseSensitive: false, regex: true })).toMatchObject({ ok: false });
+    expect(compileQuery({ text: "(", caseSensitive: false, regex: true })).toMatchObject({
+      ok: false,
+      message: expect.stringMatching(/^Invalid regular expression: /),
+    });
+  });
+
+  it("says what is invalid in every browser: Firefox's message leaves that out", () => {
+    expect(invalidPatternMessage("unterminated parenthetical")).toBe(
+      "Invalid regular expression: unterminated parenthetical",
+    );
+    expect(invalidPatternMessage("Invalid regular expression: /(/gui: Unterminated group")).toBe(
+      "Invalid regular expression: /(/gui: Unterminated group",
+    );
   });
 
   it("uses CodeMirror's flags, so a pattern its find bar rejects is rejected here too", () => {

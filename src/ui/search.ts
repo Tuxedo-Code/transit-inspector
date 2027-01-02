@@ -70,8 +70,13 @@ export function compileQuery({ text, caseSensitive, regex }: SearchOptions): Com
   try {
     return { ok: true, re: new RegExp(source, FLAGS + (caseSensitive ? "" : "i")), literal: !regex };
   } catch (error) {
-    return { ok: false, message: error instanceof Error ? error.message : String(error) };
+    return { ok: false, message: invalidPatternMessage(error instanceof Error ? error.message : String(error)) };
   }
+}
+
+/** The engine's message, starting as V8's does: Firefox's says only what is wrong ("unterminated parenthetical"). */
+export function invalidPatternMessage(message: string): string {
+  return message.startsWith("Invalid regular expression") ? message : `Invalid regular expression: ${message}`;
 }
 
 /** Characters kept before a match in its preview; DevTools keeps 25 and marks the cut with "…". */
