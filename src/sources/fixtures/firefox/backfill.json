@@ -5,6 +5,7 @@
   "events": [
     {
       "type": "har",
+      "at": 1798901791106,
       "reason": "start",
       "log": {
         "version": "1.2",
@@ -22,6 +23,7 @@
     },
     {
       "type": "har",
+      "at": 1798901792129,
       "reason": "1 s later",
       "log": {
         "version": "1.2",
@@ -37,16 +39,16 @@
           {
             "id": "page_2",
             "pageTimings": {
-              "onContentLoad": -688,
-              "onLoad": 71
+              "onContentLoad": -692,
+              "onLoad": 72
             },
-            "startedDateTime": "2027-01-02T15:51:53.567+01:00",
+            "startedDateTime": "2027-01-02T15:56:29.966+01:00",
             "title": "http://127.0.0.1:8000/"
           }
         ],
         "entries": [
           {
-            "startedDateTime": "2027-01-02T15:51:53.567+01:00",
+            "startedDateTime": "2027-01-02T15:56:29.966+01:00",
             "request": {
               "bodySize": 0,
               "method": "GET",
@@ -117,7 +119,7 @@
                 },
                 {
                   "name": "Date",
-                  "value": "Sat, 02 Jan 2027 14:51:53 GMT"
+                  "value": "Sat, 02 Jan 2027 14:56:29 GMT"
                 },
                 {
                   "name": "Connection",
@@ -156,117 +158,11 @@
             "_securityState": "insecure",
             "_priority": "Highest",
             "serverIPAddress": "127.0.0.1",
-            "connection": "62796",
+            "connection": "62916",
             "pageref": "page_2"
           },
           {
-            "startedDateTime": "2027-01-02T15:51:53.624+01:00",
-            "request": {
-              "bodySize": 0,
-              "method": "GET",
-              "url": "http://127.0.0.1:8000/api/transit",
-              "httpVersion": "HTTP/1.1",
-              "headers": [
-                {
-                  "name": "Host",
-                  "value": "127.0.0.1:8000"
-                },
-                {
-                  "name": "User-Agent",
-                  "value": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:162.0) Gecko/20100101 Firefox/162.0"
-                },
-                {
-                  "name": "Accept",
-                  "value": "*/*"
-                },
-                {
-                  "name": "Accept-Language",
-                  "value": "en-US,en;q=0.9"
-                },
-                {
-                  "name": "Accept-Encoding",
-                  "value": "gzip, deflate, br, zstd"
-                },
-                {
-                  "name": "Referer",
-                  "value": "http://127.0.0.1:8000/"
-                },
-                {
-                  "name": "Connection",
-                  "value": "keep-alive"
-                },
-                {
-                  "name": "Sec-Fetch-Dest",
-                  "value": "empty"
-                },
-                {
-                  "name": "Sec-Fetch-Mode",
-                  "value": "cors"
-                },
-                {
-                  "name": "Sec-Fetch-Site",
-                  "value": "same-origin"
-                }
-              ],
-              "cookies": [],
-              "queryString": [],
-              "headersSize": 370
-            },
-            "response": {
-              "status": 200,
-              "statusText": "OK",
-              "httpVersion": "HTTP/1.1",
-              "headers": [
-                {
-                  "name": "content-type",
-                  "value": "application/transit+json"
-                },
-                {
-                  "name": "Date",
-                  "value": "Sat, 02 Jan 2027 14:51:53 GMT"
-                },
-                {
-                  "name": "Connection",
-                  "value": "keep-alive"
-                },
-                {
-                  "name": "Keep-Alive",
-                  "value": "timeout=5"
-                },
-                {
-                  "name": "Transfer-Encoding",
-                  "value": "chunked"
-                }
-              ],
-              "cookies": [],
-              "content": {
-                "mimeType": "application/transit+json",
-                "size": 88,
-                "text": "[\"^ \",\"~:user/id\",\"~u550e8400-e29b-41d4-a716-446655440000\",\"~:tags\",[\"~#set\",[\"a\",\"b\"]]]"
-              },
-              "redirectURL": "",
-              "headersSize": 171,
-              "bodySize": 259
-            },
-            "cache": {},
-            "timings": {
-              "blocked": 0,
-              "dns": 0,
-              "connect": 0,
-              "ssl": 0,
-              "send": 0,
-              "wait": 0,
-              "receive": 0
-            },
-            "time": 0,
-            "_securityState": "insecure",
-            "_priority": "Normal",
-            "serverIPAddress": "127.0.0.1",
-            "connection": "62796",
-            "pageref": "page_2"
-          },
-          {
-            "startedDateTime": "2027-01-02T15:51:53.625+01:00",
+            "startedDateTime": "2027-01-02T15:56:30.021+01:00",
             "request": {
               "bodySize": 0,
               "method": "GET",
@@ -329,7 +225,7 @@
                 },
                 {
                   "name": "Date",
-                  "value": "Sat, 02 Jan 2027 14:51:53 GMT"
+                  "value": "Sat, 02 Jan 2027 14:56:30 GMT"
                 },
                 {
                   "name": "Connection",
@@ -368,11 +264,11 @@
             "_securityState": "insecure",
             "_priority": "Normal",
             "serverIPAddress": "127.0.0.1",
-            "connection": "62796",
+            "connection": "62916",
             "pageref": "page_2"
           },
           {
-            "startedDateTime": "2027-01-02T15:51:53.625+01:00",
+            "startedDateTime": "2027-01-02T15:56:30.021+01:00",
             "request": {
               "bodySize": 88,
               "method": "POST",
@@ -452,7 +348,7 @@
                 },
                 {
                   "name": "Date",
-                  "value": "Sat, 02 Jan 2027 14:51:53 GMT"
+                  "value": "Sat, 02 Jan 2027 14:56:30 GMT"
                 },
                 {
                   "name": "Connection",
@@ -491,11 +387,117 @@
             "_securityState": "insecure",
             "_priority": "Normal",
             "serverIPAddress": "127.0.0.1",
-            "connection": "62796",
+            "connection": "62916",
             "pageref": "page_2"
           },
           {
-            "startedDateTime": "2027-01-02T15:51:53.625+01:00",
+            "startedDateTime": "2027-01-02T15:56:30.021+01:00",
+            "request": {
+              "bodySize": 0,
+              "method": "GET",
+              "url": "http://127.0.0.1:8000/api/transit",
+              "httpVersion": "HTTP/1.1",
+              "headers": [
+                {
+                  "name": "Host",
+                  "value": "127.0.0.1:8000"
+                },
+                {
+                  "name": "User-Agent",
+                  "value": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:162.0) Gecko/20100101 Firefox/162.0"
+                },
+                {
+                  "name": "Accept",
+                  "value": "*/*"
+                },
+                {
+                  "name": "Accept-Language",
+                  "value": "en-US,en;q=0.9"
+                },
+                {
+                  "name": "Accept-Encoding",
+                  "value": "gzip, deflate, br, zstd"
+                },
+                {
+                  "name": "Referer",
+                  "value": "http://127.0.0.1:8000/"
+                },
+                {
+                  "name": "Connection",
+                  "value": "keep-alive"
+                },
+                {
+                  "name": "Sec-Fetch-Dest",
+                  "value": "empty"
+                },
+                {
+                  "name": "Sec-Fetch-Mode",
+                  "value": "cors"
+                },
+                {
+                  "name": "Sec-Fetch-Site",
+                  "value": "same-origin"
+                }
+              ],
+              "cookies": [],
+              "queryString": [],
+              "headersSize": 370
+            },
+            "response": {
+              "status": 200,
+              "statusText": "OK",
+              "httpVersion": "HTTP/1.1",
+              "headers": [
+                {
+                  "name": "content-type",
+                  "value": "application/transit+json"
+                },
+                {
+                  "name": "Date",
+                  "value": "Sat, 02 Jan 2027 14:56:30 GMT"
+                },
+                {
+                  "name": "Connection",
+                  "value": "keep-alive"
+                },
+                {
+                  "name": "Keep-Alive",
+                  "value": "timeout=5"
+                },
+                {
+                  "name": "Transfer-Encoding",
+                  "value": "chunked"
+                }
+              ],
+              "cookies": [],
+              "content": {
+                "mimeType": "application/transit+json",
+                "size": 88,
+                "text": "[\"^ \",\"~:user/id\",\"~u550e8400-e29b-41d4-a716-446655440000\",\"~:tags\",[\"~#set\",[\"a\",\"b\"]]]"
+              },
+              "redirectURL": "",
+              "headersSize": 171,
+              "bodySize": 259
+            },
+            "cache": {},
+            "timings": {
+              "blocked": 0,
+              "dns": 0,
+              "connect": 0,
+              "ssl": 0,
+              "send": 0,
+              "wait": 0,
+              "receive": 0
+            },
+            "time": 0,
+            "_securityState": "insecure",
+            "_priority": "Normal",
+            "serverIPAddress": "127.0.0.1",
+            "connection": "62916",
+            "pageref": "page_2"
+          },
+          {
+            "startedDateTime": "2027-01-02T15:56:30.021+01:00",
             "request": {
               "bodySize": 0,
               "method": "GET",
@@ -558,7 +560,7 @@
                 },
                 {
                   "name": "Date",
-                  "value": "Sat, 02 Jan 2027 14:51:53 GMT"
+                  "value": "Sat, 02 Jan 2027 14:56:30 GMT"
                 },
                 {
                   "name": "Connection",
@@ -597,11 +599,11 @@
             "_securityState": "insecure",
             "_priority": "Normal",
             "serverIPAddress": "127.0.0.1",
-            "connection": "62796",
+            "connection": "62916",
             "pageref": "page_2"
           },
           {
-            "startedDateTime": "2027-01-02T15:51:53.627+01:00",
+            "startedDateTime": "2027-01-02T15:56:30.031+01:00",
             "request": {
               "bodySize": 0,
               "method": "GET",
@@ -664,7 +666,7 @@
               "headers": [
                 {
                   "name": "Date",
-                  "value": "Sat, 02 Jan 2027 14:51:53 GMT"
+                  "value": "Sat, 02 Jan 2027 14:56:30 GMT"
                 },
                 {
                   "name": "Connection",
@@ -703,11 +705,11 @@
             "_securityState": "insecure",
             "_priority": "Low",
             "serverIPAddress": "127.0.0.1",
-            "connection": "62796",
+            "connection": "62916",
             "pageref": "page_2"
           },
           {
-            "startedDateTime": "2027-01-02T15:51:53.646+01:00",
+            "startedDateTime": "2027-01-02T15:56:30.043+01:00",
             "request": {
               "bodySize": 0,
               "method": "GET",
@@ -770,7 +772,7 @@
               "headers": [
                 {
                   "name": "Date",
-                  "value": "Sat, 02 Jan 2027 14:51:53 GMT"
+                  "value": "Sat, 02 Jan 2027 14:56:30 GMT"
                 },
                 {
                   "name": "Connection",
@@ -809,7 +811,7 @@
             "_securityState": "insecure",
             "_priority": "Normal",
             "serverIPAddress": "127.0.0.1",
-            "connection": "62796",
+            "connection": "62916",
             "pageref": "page_2"
           }
         ]

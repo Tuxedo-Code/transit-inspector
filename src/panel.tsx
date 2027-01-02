@@ -1,5 +1,7 @@
 import { render } from "preact";
+import { IN_FIREFOX } from "./browser";
 import { devtoolsSource } from "./sources/devtools";
+import { firefoxSource } from "./sources/firefox";
 import { harSource } from "./sources/har-file";
 import type { Source } from "./sources/source";
 import { RequestStore } from "./store";
@@ -9,7 +11,7 @@ import { followDevtoolsTheme } from "./ui/theme";
 
 /** DevTools when running as the extension panel; sample data when running in a normal tab during development. */
 async function pickSource(): Promise<Source> {
-  if (globalThis.chrome?.devtools?.network) return devtoolsSource();
+  if (globalThis.chrome?.devtools?.network) return IN_FIREFOX ? firefoxSource() : devtoolsSource();
   if (import.meta.env.DEV) return (await import("./sources/dev-samples")).devSamplesSource();
   return harSource([]);
 }

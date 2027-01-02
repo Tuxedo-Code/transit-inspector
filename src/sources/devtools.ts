@@ -1,17 +1,30 @@
 import type { HarEntry, RawEntry } from "../har";
 import type { Source } from "./source";
 
-type Network = typeof chrome.devtools.network;
-type DevtoolsRequest = chrome.devtools.network.Request;
+export type Network = typeof chrome.devtools.network;
+export type DevtoolsRequest = chrome.devtools.network.Request;
 
-function wrap(request: DevtoolsRequest): RawEntry {
+/**
+ * An entry from `onRequestFinished` (`finished`) or `getHAR()`, with its body. Chrome's getHAR() entries support
+ * getContent too (verified in T02), but it isn't in the types. Firefox's don't, and carry the body in
+ * `content.text` instead. Firefox passes getContent's callback the MIME type where Chrome passes the encoding
+ * (`""` or `"base64"`), so anything else means text.
+ */
+export function wrap(request: DevtoolsRequest, finished = false): RawEntry {
+  const entry = request as unknown as HarEntry;
   return {
-    entry: request as unknown as HarEntry,
+    entry,
+    finished,
     getContent: () =>
       new Promise((resolve, reject) => {
-        // getHAR() entries support getContent too (verified in T02), but it isn't in the types.
-        if (typeof request.getContent !== "function") return reject(new Error("No getContent"));
-        request.getContent((content, encoding) => resolve({ content: content ?? null, encoding: encoding ?? "" }));
+        if (typeof request.getContent !== "function") {
+          const { text, encoding } = entry.response.content;
+          if (text === undefined) return reject(new Error("No getContent"));
+          return resolve({ content: text, encoding: encoding === "base64" ? "base64" : "" });
+        }
+        request.getContent((content, encoding) =>
+          resolve({ content: content ?? null, encoding: encoding === "base64" ? "base64" : "" }),
+        );
       }),
   };
 }
@@ -39,7 +52,7 @@ export function devtoolsSource(network: Network = chrome.devtools.network): Sour
       let inFlight: RawEntry[] | null = null;
 
       const onFinished = (request: DevtoolsRequest) => {
-        const raw = wrap(request);
+        const raw = wrap(request, true);
         inFlight?.push(raw);
         sink.add([raw]);
       };
@@ -48,7 +61,10 @@ export function devtoolsSource(network: Network = chrome.devtools.network): Sour
         network.getHAR((log) => {
           const finishedMeanwhile = inFlight ?? [];
           inFlight = null;
-          sink.replace((log.entries as DevtoolsRequest[]).map(wrap), currentPage(log));
+          sink.replace(
+            (log.entries as DevtoolsRequest[]).map((request) => wrap(request)),
+            currentPage(log),
+          );
           sink.add(finishedMeanwhile);
         });
       };
