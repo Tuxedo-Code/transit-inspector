@@ -2,7 +2,7 @@
 
 Source of truth for product and architecture decisions. If an implementation needs to deviate, update this file in the same change and say why.
 
-Last updated: 2026-12-16
+Last updated: 2026-12-29
 
 ## Goal
 
@@ -14,7 +14,12 @@ Primary use: open DevTools on an app that talks Transit to its backend, click a 
 
 - **Chrome** and **Brave**: supported. The full real-DevTools test suite passes in both (verified with Chrome for Testing 154 and Brave 154). The same build works unchanged.
 - Other Chromium browsers (Edge, Vivaldi, Opera, Arc) use the same extension APIs and likely work, but are untested.
-- **Firefox**: maybe later (see "Later"). Known gaps: HAR entries probably lack Chrome's `_resourceType` (used for the Fetch/XHR filter), no `setThemeChangeHandler`, and permanent installs need Mozilla signing (free) or Developer Edition/Nightly.
+- **Firefox**: planned, in two steps ([tasks.md](tasks.md) "Firefox support"): first the extension itself, then automated tests and the first release. Decided 2026-12-29:
+  - published on addons.mozilla.org (AMO), the counterpart of the Chrome Web Store, from CI behind the maintainer's approval;
+  - the panel looks like Firefox DevTools in Firefox (its own measured palette), as it looks like Chrome DevTools in Chromium (see "Look and feel");
+  - no Firefox release until the Firefox UI and real-DevTools tests run in CI, the same bar as Chromium.
+
+  What Firefox's source says about the APIs we use, still to verify in a real browser, is listed under step 1.
 - **Safari**: not planned (requires an Xcode app wrapper and an Apple Developer account).
 
 ## Non-goals
@@ -352,7 +357,7 @@ User-facing limitations are listed in [guide.md](guide.md#limitations) (the READ
 - Dimmed parent path next to the Name when names collide.
 - Web Worker decoding.
 - Upload each release zip to the Chrome Web Store from CI (Chrome Web Store API), instead of by hand (see "Releases").
-- Firefox support (see "Supported browsers" for the known gaps).
+- Firefox support: now planned (see "Supported browsers").
 - release-please with its own GitHub App or fine-grained token instead of `GITHUB_TOKEN`, so CI really runs on release PRs (today they show a failed run with zero jobs).
 - Intercept and override (requires `chrome.debugger`; see Non-goals).
 - Watch a path across calls to one endpoint. With the cursor on a value, list that path's value in every captured call to the same endpoint, with changes marked; clicking one opens that request at the same path. Group `/users/42` and `/users/43` as one endpoint by treating numeric, UUID and long hex path segments as wildcards. Re-running a call after a page reload needs "Keep log" on.
