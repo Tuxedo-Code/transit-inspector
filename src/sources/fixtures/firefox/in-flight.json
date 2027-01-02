@@ -1,0 +1,2228 @@
+{
+  "scenario": "in-flight",
+  "description": "getHAR() while one request waits for its response and one downloads (1000 ms each).",
+  "firefox": "162.0.2",
+  "events": [
+    {
+      "type": "har",
+      "reason": "start",
+      "log": {
+        "version": "1.2",
+        "creator": {
+          "name": "Firefox",
+          "version": "162.0.2"
+        },
+        "browser": {
+          "name": "Firefox",
+          "version": "162.0.2"
+        },
+        "pages": [],
+        "entries": []
+      }
+    },
+    {
+      "type": "navigated",
+      "url": "about:blank"
+    },
+    {
+      "type": "har",
+      "reason": "navigated",
+      "log": {
+        "version": "1.2",
+        "creator": {
+          "name": "Firefox",
+          "version": "162.0.2"
+        },
+        "browser": {
+          "name": "Firefox",
+          "version": "162.0.2"
+        },
+        "pages": [],
+        "entries": []
+      }
+    },
+    {
+      "type": "navigated",
+      "url": "http://127.0.0.1:8000/"
+    },
+    {
+      "type": "har",
+      "reason": "navigated",
+      "log": {
+        "version": "1.2",
+        "creator": {
+          "name": "Firefox",
+          "version": "162.0.2"
+        },
+        "browser": {
+          "name": "Firefox",
+          "version": "162.0.2"
+        },
+        "pages": [
+          {
+            "id": "page_6",
+            "pageTimings": {
+              "onContentLoad": 29,
+              "onLoad": 48
+            },
+            "startedDateTime": "2027-01-02T15:52:07.087+01:00",
+            "title": "http://127.0.0.1:8000/"
+          }
+        ],
+        "entries": [
+          {
+            "startedDateTime": "2027-01-02T15:52:07.087+01:00",
+            "request": {
+              "bodySize": 0,
+              "method": "GET",
+              "url": "http://127.0.0.1:8000/",
+              "httpVersion": "",
+              "headers": [
+                {
+                  "name": "Host",
+                  "value": "127.0.0.1:8000"
+                },
+                {
+                  "name": "User-Agent",
+                  "value": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:162.0) Gecko/20100101 Firefox/162.0"
+                },
+                {
+                  "name": "Accept",
+                  "value": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"
+                },
+                {
+                  "name": "Accept-Language",
+                  "value": "en-US,en;q=0.9"
+                },
+                {
+                  "name": "Accept-Encoding",
+                  "value": "gzip, deflate, br, zstd"
+                },
+                {
+                  "name": "Connection",
+                  "value": "keep-alive"
+                },
+                {
+                  "name": "Upgrade-Insecure-Requests",
+                  "value": "1"
+                },
+                {
+                  "name": "Sec-Fetch-Dest",
+                  "value": "document"
+                },
+                {
+                  "name": "Sec-Fetch-Mode",
+                  "value": "navigate"
+                },
+                {
+                  "name": "Sec-Fetch-Site",
+                  "value": "none"
+                },
+                {
+                  "name": "Sec-Fetch-User",
+                  "value": "?1"
+                },
+                {
+                  "name": "Priority",
+                  "value": "u=0, i"
+                }
+              ],
+              "cookies": [],
+              "queryString": [],
+              "headersSize": 453
+            },
+            "response": {
+              "status": 0,
+              "statusText": "",
+              "httpVersion": "",
+              "headers": [
+                {
+                  "name": "content-type",
+                  "value": "text/html"
+                },
+                {
+                  "name": "Date",
+                  "value": "Sat, 02 Jan 2027 14:52:07 GMT"
+                },
+                {
+                  "name": "Connection",
+                  "value": "keep-alive"
+                },
+                {
+                  "name": "Keep-Alive",
+                  "value": "timeout=5"
+                },
+                {
+                  "name": "Transfer-Encoding",
+                  "value": "chunked"
+                }
+              ],
+              "cookies": [],
+              "content": {
+                "size": 1149,
+                "text": "<!doctype html>\n<html lang=\"en\">\n<title>Transit test page</title>\n<h1>Transit test page</h1>\n<img src=\"/img.png\" alt=\"\">\n<script>\nfetch(\"/api/transit\");\nconst xhr = new XMLHttpRequest();\nxhr.open(\"GET\", \"/api/transit-as-json\");\nxhr.send();\nfetch(\"/api/plain\");\nfetch(\"/api/echo\", { method: \"POST\", headers: { \"content-type\": \"application/transit+json\" }, body: \"[\\\"^ \\\",\\\"~:user/id\\\",\\\"~u550e8400-e29b-41d4-a716-446655440000\\\",\\\"~:tags\\\",[\\\"~#set\\\",[\\\"a\\\",\\\"b\\\"]]]\" });\nwindow.later = () => fetch(\"/api/later\");\nwindow.spa = () => history.pushState({}, \"\", \"/spa-route\");\n// Requests in flight while the page changes route: one still waiting for its response, one downloading.\nwindow.spaThenSlow = () => {\n  history.pushState({}, \"\", \"/spa-route-2\");\n  return fetch(\"/api/slow\", { method: \"POST\", headers: { \"content-type\": \"application/transit+json\" }, body: '[\"^ \",\"~:query\",\"~:user\"]' }).then((r) => r.text());\n};\nwindow.dripThenSpa = async () => {\n  const body = fetch(\"/api/drip\").then((r) => r.text());\n  await new Promise((resolve) => setTimeout(resolve, 300));\n  history.pushState({}, \"\", \"/spa-route-3\");\n  return body;\n};\n</script>\n</html>"
+              },
+              "redirectURL": "",
+              "headersSize": 156,
+              "bodySize": -1
+            },
+            "cache": {},
+            "timings": {
+              "blocked": 0,
+              "dns": 0,
+              "connect": 0,
+              "ssl": 0,
+              "send": 0,
+              "wait": 0,
+              "receive": 0
+            },
+            "time": 0,
+            "_priority": "Highest",
+            "pageref": "page_6"
+          }
+        ]
+      }
+    },
+    {
+      "type": "finished",
+      "entry": {
+        "startedDateTime": "2027-01-02T15:52:07.087+01:00",
+        "request": {
+          "bodySize": 0,
+          "method": "GET",
+          "url": "http://127.0.0.1:8000/",
+          "httpVersion": "HTTP/1.1",
+          "headers": [
+            {
+              "name": "Host",
+              "value": "127.0.0.1:8000"
+            },
+            {
+              "name": "User-Agent",
+              "value": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:162.0) Gecko/20100101 Firefox/162.0"
+            },
+            {
+              "name": "Accept",
+              "value": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"
+            },
+            {
+              "name": "Accept-Language",
+              "value": "en-US,en;q=0.9"
+            },
+            {
+              "name": "Accept-Encoding",
+              "value": "gzip, deflate, br, zstd"
+            },
+            {
+              "name": "Connection",
+              "value": "keep-alive"
+            },
+            {
+              "name": "Upgrade-Insecure-Requests",
+              "value": "1"
+            },
+            {
+              "name": "Sec-Fetch-Dest",
+              "value": "document"
+            },
+            {
+              "name": "Sec-Fetch-Mode",
+              "value": "navigate"
+            },
+            {
+              "name": "Sec-Fetch-Site",
+              "value": "none"
+            },
+            {
+              "name": "Sec-Fetch-User",
+              "value": "?1"
+            },
+            {
+              "name": "Priority",
+              "value": "u=0, i"
+            }
+          ],
+          "cookies": [],
+          "queryString": [],
+          "headersSize": 453
+        },
+        "response": {
+          "status": 200,
+          "statusText": "OK",
+          "httpVersion": "HTTP/1.1",
+          "headers": [
+            {
+              "name": "content-type",
+              "value": "text/html"
+            },
+            {
+              "name": "Date",
+              "value": "Sat, 02 Jan 2027 14:52:07 GMT"
+            },
+            {
+              "name": "Connection",
+              "value": "keep-alive"
+            },
+            {
+              "name": "Keep-Alive",
+              "value": "timeout=5"
+            },
+            {
+              "name": "Transfer-Encoding",
+              "value": "chunked"
+            }
+          ],
+          "cookies": [],
+          "content": {
+            "mimeType": "text/html",
+            "size": 1149,
+            "comment": "Response bodies are not included."
+          },
+          "redirectURL": "",
+          "headersSize": 156,
+          "bodySize": 1305
+        },
+        "cache": {},
+        "timings": {
+          "blocked": 0,
+          "dns": 0,
+          "connect": 0,
+          "ssl": 0,
+          "send": 0,
+          "wait": 0,
+          "receive": 0
+        },
+        "time": 0,
+        "_securityState": "insecure",
+        "_priority": "Highest",
+        "serverIPAddress": "127.0.0.1",
+        "connection": "62839"
+      },
+      "hasGetContent": true,
+      "content": [
+        "<!doctype html>\n<html lang=\"en\">\n<title>Transit test page</title>\n<h1>Transit test page</h1>\n<img src=\"/img.png\" alt=\"\">\n<script>\nfetch(\"/api/transit\");\nconst xhr = new XMLHttpRequest();\nxhr.open(\"GET\", \"/api/transit-as-json\");\nxhr.send();\nfetch(\"/api/plain\");\nfetch(\"/api/echo\", { method: \"POST\", headers: { \"content-type\": \"application/transit+json\" }, body: \"[\\\"^ \\\",\\\"~:user/id\\\",\\\"~u550e8400-e29b-41d4-a716-446655440000\\\",\\\"~:tags\\\",[\\\"~#set\\\",[\\\"a\\\",\\\"b\\\"]]]\" });\nwindow.later = () => fetch(\"/api/later\");\nwindow.spa = () => history.pushState({}, \"\", \"/spa-route\");\n// Requests in flight while the page changes route: one still waiting for its response, one downloading.\nwindow.spaThenSlow = () => {\n  history.pushState({}, \"\", \"/spa-route-2\");\n  return fetch(\"/api/slow\", { method: \"POST\", headers: { \"content-type\": \"application/transit+json\" }, body: '[\"^ \",\"~:query\",\"~:user\"]' }).then((r) => r.text());\n};\nwindow.dripThenSpa = async () => {\n  const body = fetch(\"/api/drip\").then((r) => r.text());\n  await new Promise((resolve) => setTimeout(resolve, 300));\n  history.pushState({}, \"\", \"/spa-route-3\");\n  return body;\n};\n</script>\n</html>",
+        "text/html"
+      ]
+    },
+    {
+      "type": "finished",
+      "entry": {
+        "startedDateTime": "2027-01-02T15:52:07.127+01:00",
+        "request": {
+          "bodySize": 0,
+          "method": "GET",
+          "url": "http://127.0.0.1:8000/api/transit",
+          "httpVersion": "HTTP/1.1",
+          "headers": [
+            {
+              "name": "Host",
+              "value": "127.0.0.1:8000"
+            },
+            {
+              "name": "User-Agent",
+              "value": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:162.0) Gecko/20100101 Firefox/162.0"
+            },
+            {
+              "name": "Accept",
+              "value": "*/*"
+            },
+            {
+              "name": "Accept-Language",
+              "value": "en-US,en;q=0.9"
+            },
+            {
+              "name": "Accept-Encoding",
+              "value": "gzip, deflate, br, zstd"
+            },
+            {
+              "name": "Referer",
+              "value": "http://127.0.0.1:8000/"
+            },
+            {
+              "name": "Connection",
+              "value": "keep-alive"
+            },
+            {
+              "name": "Sec-Fetch-Dest",
+              "value": "empty"
+            },
+            {
+              "name": "Sec-Fetch-Mode",
+              "value": "cors"
+            },
+            {
+              "name": "Sec-Fetch-Site",
+              "value": "same-origin"
+            }
+          ],
+          "cookies": [],
+          "queryString": [],
+          "headersSize": 370
+        },
+        "response": {
+          "status": 200,
+          "statusText": "OK",
+          "httpVersion": "HTTP/1.1",
+          "headers": [
+            {
+              "name": "content-type",
+              "value": "application/transit+json"
+            },
+            {
+              "name": "Date",
+              "value": "Sat, 02 Jan 2027 14:52:07 GMT"
+            },
+            {
+              "name": "Connection",
+              "value": "keep-alive"
+            },
+            {
+              "name": "Keep-Alive",
+              "value": "timeout=5"
+            },
+            {
+              "name": "Transfer-Encoding",
+              "value": "chunked"
+            }
+          ],
+          "cookies": [],
+          "content": {
+            "mimeType": "application/transit+json",
+            "size": 88,
+            "comment": "Response bodies are not included."
+          },
+          "redirectURL": "",
+          "headersSize": 171,
+          "bodySize": 259
+        },
+        "cache": {},
+        "timings": {
+          "blocked": 0,
+          "dns": 0,
+          "connect": 0,
+          "ssl": 0,
+          "send": 0,
+          "wait": 0,
+          "receive": 0
+        },
+        "time": 0,
+        "_securityState": "insecure",
+        "_priority": "Normal",
+        "serverIPAddress": "127.0.0.1",
+        "connection": "62839"
+      },
+      "hasGetContent": true,
+      "content": [
+        "[\"^ \",\"~:user/id\",\"~u550e8400-e29b-41d4-a716-446655440000\",\"~:tags\",[\"~#set\",[\"a\",\"b\"]]]",
+        "application/transit+json"
+      ]
+    },
+    {
+      "type": "finished",
+      "entry": {
+        "startedDateTime": "2027-01-02T15:52:07.129+01:00",
+        "request": {
+          "bodySize": 0,
+          "method": "GET",
+          "url": "http://127.0.0.1:8000/img.png",
+          "httpVersion": "HTTP/1.1",
+          "headers": [
+            {
+              "name": "Host",
+              "value": "127.0.0.1:8000"
+            },
+            {
+              "name": "User-Agent",
+              "value": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:162.0) Gecko/20100101 Firefox/162.0"
+            },
+            {
+              "name": "Accept",
+              "value": "image/avif,image/jxl,image/webp,image/png,image/svg+xml,image/*;q=0.8,*/*;q=0.5"
+            },
+            {
+              "name": "Accept-Language",
+              "value": "en-US,en;q=0.9"
+            },
+            {
+              "name": "Accept-Encoding",
+              "value": "gzip, deflate, br, zstd"
+            },
+            {
+              "name": "Connection",
+              "value": "keep-alive"
+            },
+            {
+              "name": "Referer",
+              "value": "http://127.0.0.1:8000/"
+            },
+            {
+              "name": "Sec-Fetch-Dest",
+              "value": "image"
+            },
+            {
+              "name": "Sec-Fetch-Mode",
+              "value": "no-cors"
+            },
+            {
+              "name": "Sec-Fetch-Site",
+              "value": "same-origin"
+            },
+            {
+              "name": "Priority",
+              "value": "u=4, i"
+            }
+          ],
+          "cookies": [],
+          "queryString": [],
+          "headersSize": 463
+        },
+        "response": {
+          "status": 404,
+          "statusText": "Not Found",
+          "httpVersion": "HTTP/1.1",
+          "headers": [
+            {
+              "name": "Date",
+              "value": "Sat, 02 Jan 2027 14:52:07 GMT"
+            },
+            {
+              "name": "Connection",
+              "value": "keep-alive"
+            },
+            {
+              "name": "Keep-Alive",
+              "value": "timeout=5"
+            },
+            {
+              "name": "Transfer-Encoding",
+              "value": "chunked"
+            }
+          ],
+          "cookies": [],
+          "content": {
+            "mimeType": "text/plain",
+            "size": 0,
+            "comment": "Response bodies are not included."
+          },
+          "redirectURL": "",
+          "headersSize": 138,
+          "bodySize": 138
+        },
+        "cache": {},
+        "timings": {
+          "blocked": 0,
+          "dns": 0,
+          "connect": 1,
+          "ssl": 0,
+          "send": 0,
+          "wait": 0,
+          "receive": 0
+        },
+        "time": 1,
+        "_securityState": "insecure",
+        "_priority": "Low",
+        "serverIPAddress": "127.0.0.1",
+        "connection": "62839"
+      },
+      "hasGetContent": true,
+      "content": [
+        "",
+        "text/plain"
+      ]
+    },
+    {
+      "type": "finished",
+      "entry": {
+        "startedDateTime": "2027-01-02T15:52:07.127+01:00",
+        "request": {
+          "bodySize": 0,
+          "method": "GET",
+          "url": "http://127.0.0.1:8000/api/transit-as-json",
+          "httpVersion": "HTTP/1.1",
+          "headers": [
+            {
+              "name": "Host",
+              "value": "127.0.0.1:8000"
+            },
+            {
+              "name": "User-Agent",
+              "value": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:162.0) Gecko/20100101 Firefox/162.0"
+            },
+            {
+              "name": "Accept",
+              "value": "*/*"
+            },
+            {
+              "name": "Accept-Language",
+              "value": "en-US,en;q=0.9"
+            },
+            {
+              "name": "Accept-Encoding",
+              "value": "gzip, deflate, br, zstd"
+            },
+            {
+              "name": "Connection",
+              "value": "keep-alive"
+            },
+            {
+              "name": "Referer",
+              "value": "http://127.0.0.1:8000/"
+            },
+            {
+              "name": "Sec-Fetch-Dest",
+              "value": "empty"
+            },
+            {
+              "name": "Sec-Fetch-Mode",
+              "value": "cors"
+            },
+            {
+              "name": "Sec-Fetch-Site",
+              "value": "same-origin"
+            }
+          ],
+          "cookies": [],
+          "queryString": [],
+          "headersSize": 378
+        },
+        "response": {
+          "status": 200,
+          "statusText": "OK",
+          "httpVersion": "HTTP/1.1",
+          "headers": [
+            {
+              "name": "content-type",
+              "value": "application/json"
+            },
+            {
+              "name": "Date",
+              "value": "Sat, 02 Jan 2027 14:52:07 GMT"
+            },
+            {
+              "name": "Connection",
+              "value": "keep-alive"
+            },
+            {
+              "name": "Keep-Alive",
+              "value": "timeout=5"
+            },
+            {
+              "name": "Transfer-Encoding",
+              "value": "chunked"
+            }
+          ],
+          "cookies": [],
+          "content": {
+            "mimeType": "application/json",
+            "size": 88,
+            "comment": "Response bodies are not included."
+          },
+          "redirectURL": "",
+          "headersSize": 163,
+          "bodySize": 251
+        },
+        "cache": {},
+        "timings": {
+          "blocked": 0,
+          "dns": 0,
+          "connect": 1,
+          "ssl": 0,
+          "send": 0,
+          "wait": 0,
+          "receive": 0
+        },
+        "time": 1,
+        "_securityState": "insecure",
+        "_priority": "Normal",
+        "serverIPAddress": "127.0.0.1",
+        "connection": "62839"
+      },
+      "hasGetContent": true,
+      "content": [
+        "[\"^ \",\"~:user/id\",\"~u550e8400-e29b-41d4-a716-446655440000\",\"~:tags\",[\"~#set\",[\"a\",\"b\"]]]",
+        "application/json"
+      ]
+    },
+    {
+      "type": "finished",
+      "entry": {
+        "startedDateTime": "2027-01-02T15:52:07.128+01:00",
+        "request": {
+          "bodySize": 0,
+          "method": "GET",
+          "url": "http://127.0.0.1:8000/api/plain",
+          "httpVersion": "HTTP/1.1",
+          "headers": [
+            {
+              "name": "Host",
+              "value": "127.0.0.1:8000"
+            },
+            {
+              "name": "User-Agent",
+              "value": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:162.0) Gecko/20100101 Firefox/162.0"
+            },
+            {
+              "name": "Accept",
+              "value": "*/*"
+            },
+            {
+              "name": "Accept-Language",
+              "value": "en-US,en;q=0.9"
+            },
+            {
+              "name": "Accept-Encoding",
+              "value": "gzip, deflate, br, zstd"
+            },
+            {
+              "name": "Referer",
+              "value": "http://127.0.0.1:8000/"
+            },
+            {
+              "name": "Connection",
+              "value": "keep-alive"
+            },
+            {
+              "name": "Sec-Fetch-Dest",
+              "value": "empty"
+            },
+            {
+              "name": "Sec-Fetch-Mode",
+              "value": "cors"
+            },
+            {
+              "name": "Sec-Fetch-Site",
+              "value": "same-origin"
+            }
+          ],
+          "cookies": [],
+          "queryString": [],
+          "headersSize": 368
+        },
+        "response": {
+          "status": 200,
+          "statusText": "OK",
+          "httpVersion": "HTTP/1.1",
+          "headers": [
+            {
+              "name": "content-type",
+              "value": "application/json"
+            },
+            {
+              "name": "Date",
+              "value": "Sat, 02 Jan 2027 14:52:07 GMT"
+            },
+            {
+              "name": "Connection",
+              "value": "keep-alive"
+            },
+            {
+              "name": "Keep-Alive",
+              "value": "timeout=5"
+            },
+            {
+              "name": "Transfer-Encoding",
+              "value": "chunked"
+            }
+          ],
+          "cookies": [],
+          "content": {
+            "mimeType": "application/json",
+            "size": 14,
+            "comment": "Response bodies are not included."
+          },
+          "redirectURL": "",
+          "headersSize": 163,
+          "bodySize": 177
+        },
+        "cache": {},
+        "timings": {
+          "blocked": 0,
+          "dns": 0,
+          "connect": 1,
+          "ssl": 0,
+          "send": 0,
+          "wait": 0,
+          "receive": 0
+        },
+        "time": 1,
+        "_securityState": "insecure",
+        "_priority": "Normal",
+        "serverIPAddress": "127.0.0.1",
+        "connection": "62839"
+      },
+      "hasGetContent": true,
+      "content": [
+        "{\"plain\":true}",
+        "application/json"
+      ]
+    },
+    {
+      "type": "finished",
+      "entry": {
+        "startedDateTime": "2027-01-02T15:52:07.136+01:00",
+        "request": {
+          "bodySize": 0,
+          "method": "GET",
+          "url": "http://127.0.0.1:8000/favicon.ico",
+          "httpVersion": "HTTP/1.1",
+          "headers": [
+            {
+              "name": "Host",
+              "value": "127.0.0.1:8000"
+            },
+            {
+              "name": "User-Agent",
+              "value": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:162.0) Gecko/20100101 Firefox/162.0"
+            },
+            {
+              "name": "Accept",
+              "value": "image/avif,image/jxl,image/webp,image/png,image/svg+xml,image/*;q=0.8,*/*;q=0.5"
+            },
+            {
+              "name": "Accept-Language",
+              "value": "en-US,en;q=0.9"
+            },
+            {
+              "name": "Accept-Encoding",
+              "value": "gzip, deflate, br, zstd"
+            },
+            {
+              "name": "Connection",
+              "value": "keep-alive"
+            },
+            {
+              "name": "Referer",
+              "value": "http://127.0.0.1:8000/"
+            },
+            {
+              "name": "Sec-Fetch-Dest",
+              "value": "image"
+            },
+            {
+              "name": "Sec-Fetch-Mode",
+              "value": "no-cors"
+            },
+            {
+              "name": "Sec-Fetch-Site",
+              "value": "same-origin"
+            },
+            {
+              "name": "Priority",
+              "value": "u=6"
+            }
+          ],
+          "cookies": [],
+          "queryString": [],
+          "headersSize": 464
+        },
+        "response": {
+          "status": 404,
+          "statusText": "Not Found",
+          "httpVersion": "HTTP/1.1",
+          "headers": [
+            {
+              "name": "Date",
+              "value": "Sat, 02 Jan 2027 14:52:07 GMT"
+            },
+            {
+              "name": "Connection",
+              "value": "keep-alive"
+            },
+            {
+              "name": "Keep-Alive",
+              "value": "timeout=5"
+            },
+            {
+              "name": "Transfer-Encoding",
+              "value": "chunked"
+            }
+          ],
+          "cookies": [],
+          "content": {
+            "mimeType": "text/plain",
+            "size": 0,
+            "comment": "Response bodies are not included."
+          },
+          "redirectURL": "",
+          "headersSize": 138,
+          "bodySize": 138
+        },
+        "cache": {},
+        "timings": {
+          "blocked": 0,
+          "dns": 0,
+          "connect": 0,
+          "ssl": 0,
+          "send": 0,
+          "wait": 0,
+          "receive": 0
+        },
+        "time": 0,
+        "_securityState": "insecure",
+        "_priority": "Normal",
+        "serverIPAddress": "127.0.0.1",
+        "connection": "62839"
+      },
+      "hasGetContent": true,
+      "content": [
+        "",
+        "text/plain"
+      ]
+    },
+    {
+      "type": "finished",
+      "entry": {
+        "startedDateTime": "2027-01-02T15:52:07.128+01:00",
+        "request": {
+          "bodySize": 88,
+          "method": "POST",
+          "url": "http://127.0.0.1:8000/api/echo",
+          "httpVersion": "HTTP/1.1",
+          "headers": [
+            {
+              "name": "Host",
+              "value": "127.0.0.1:8000"
+            },
+            {
+              "name": "User-Agent",
+              "value": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:162.0) Gecko/20100101 Firefox/162.0"
+            },
+            {
+              "name": "Accept",
+              "value": "*/*"
+            },
+            {
+              "name": "Accept-Language",
+              "value": "en-US,en;q=0.9"
+            },
+            {
+              "name": "Accept-Encoding",
+              "value": "gzip, deflate, br, zstd"
+            },
+            {
+              "name": "Referer",
+              "value": "http://127.0.0.1:8000/"
+            },
+            {
+              "name": "content-type",
+              "value": "application/transit+json"
+            },
+            {
+              "name": "Content-Length",
+              "value": "88"
+            },
+            {
+              "name": "Origin",
+              "value": "http://127.0.0.1:8000"
+            },
+            {
+              "name": "Connection",
+              "value": "keep-alive"
+            },
+            {
+              "name": "Sec-Fetch-Dest",
+              "value": "empty"
+            },
+            {
+              "name": "Sec-Fetch-Mode",
+              "value": "cors"
+            },
+            {
+              "name": "Sec-Fetch-Site",
+              "value": "same-origin"
+            }
+          ],
+          "cookies": [],
+          "queryString": [],
+          "headersSize": 460,
+          "postData": {
+            "mimeType": "application/transit+json",
+            "params": [],
+            "text": "[\"^ \",\"~:user/id\",\"~u550e8400-e29b-41d4-a716-446655440000\",\"~:tags\",[\"~#set\",[\"a\",\"b\"]]]"
+          }
+        },
+        "response": {
+          "status": 200,
+          "statusText": "OK",
+          "httpVersion": "HTTP/1.1",
+          "headers": [
+            {
+              "name": "content-type",
+              "value": "application/transit+json"
+            },
+            {
+              "name": "Date",
+              "value": "Sat, 02 Jan 2027 14:52:07 GMT"
+            },
+            {
+              "name": "Connection",
+              "value": "keep-alive"
+            },
+            {
+              "name": "Keep-Alive",
+              "value": "timeout=5"
+            },
+            {
+              "name": "Transfer-Encoding",
+              "value": "chunked"
+            }
+          ],
+          "cookies": [],
+          "content": {
+            "mimeType": "application/transit+json",
+            "size": 88,
+            "comment": "Response bodies are not included."
+          },
+          "redirectURL": "",
+          "headersSize": 171,
+          "bodySize": 259
+        },
+        "cache": {},
+        "timings": {
+          "blocked": 0,
+          "dns": 0,
+          "connect": 1,
+          "ssl": 0,
+          "send": 0,
+          "wait": 0,
+          "receive": 0
+        },
+        "time": 1,
+        "_securityState": "insecure",
+        "_priority": "Normal",
+        "serverIPAddress": "127.0.0.1",
+        "connection": "62839"
+      },
+      "hasGetContent": true,
+      "content": [
+        "[\"^ \",\"~:user/id\",\"~u550e8400-e29b-41d4-a716-446655440000\",\"~:tags\",[\"~#set\",[\"a\",\"b\"]]]",
+        "application/transit+json"
+      ]
+    },
+    {
+      "type": "har",
+      "reason": "in-flight",
+      "log": {
+        "version": "1.2",
+        "creator": {
+          "name": "Firefox",
+          "version": "162.0.2"
+        },
+        "browser": {
+          "name": "Firefox",
+          "version": "162.0.2"
+        },
+        "pages": [
+          {
+            "id": "page_14",
+            "pageTimings": {
+              "onContentLoad": 29,
+              "onLoad": 48
+            },
+            "startedDateTime": "2027-01-02T15:52:07.087+01:00",
+            "title": "http://127.0.0.1:8000/"
+          }
+        ],
+        "entries": [
+          {
+            "startedDateTime": "2027-01-02T15:52:07.087+01:00",
+            "request": {
+              "bodySize": 0,
+              "method": "GET",
+              "url": "http://127.0.0.1:8000/",
+              "httpVersion": "HTTP/1.1",
+              "headers": [
+                {
+                  "name": "Host",
+                  "value": "127.0.0.1:8000"
+                },
+                {
+                  "name": "User-Agent",
+                  "value": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:162.0) Gecko/20100101 Firefox/162.0"
+                },
+                {
+                  "name": "Accept",
+                  "value": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"
+                },
+                {
+                  "name": "Accept-Language",
+                  "value": "en-US,en;q=0.9"
+                },
+                {
+                  "name": "Accept-Encoding",
+                  "value": "gzip, deflate, br, zstd"
+                },
+                {
+                  "name": "Connection",
+                  "value": "keep-alive"
+                },
+                {
+                  "name": "Upgrade-Insecure-Requests",
+                  "value": "1"
+                },
+                {
+                  "name": "Sec-Fetch-Dest",
+                  "value": "document"
+                },
+                {
+                  "name": "Sec-Fetch-Mode",
+                  "value": "navigate"
+                },
+                {
+                  "name": "Sec-Fetch-Site",
+                  "value": "none"
+                },
+                {
+                  "name": "Sec-Fetch-User",
+                  "value": "?1"
+                },
+                {
+                  "name": "Priority",
+                  "value": "u=0, i"
+                }
+              ],
+              "cookies": [],
+              "queryString": [],
+              "headersSize": 453
+            },
+            "response": {
+              "status": 200,
+              "statusText": "OK",
+              "httpVersion": "HTTP/1.1",
+              "headers": [
+                {
+                  "name": "content-type",
+                  "value": "text/html"
+                },
+                {
+                  "name": "Date",
+                  "value": "Sat, 02 Jan 2027 14:52:07 GMT"
+                },
+                {
+                  "name": "Connection",
+                  "value": "keep-alive"
+                },
+                {
+                  "name": "Keep-Alive",
+                  "value": "timeout=5"
+                },
+                {
+                  "name": "Transfer-Encoding",
+                  "value": "chunked"
+                }
+              ],
+              "cookies": [],
+              "content": {
+                "mimeType": "text/html",
+                "size": 1149,
+                "text": "<!doctype html>\n<html lang=\"en\">\n<title>Transit test page</title>\n<h1>Transit test page</h1>\n<img src=\"/img.png\" alt=\"\">\n<script>\nfetch(\"/api/transit\");\nconst xhr = new XMLHttpRequest();\nxhr.open(\"GET\", \"/api/transit-as-json\");\nxhr.send();\nfetch(\"/api/plain\");\nfetch(\"/api/echo\", { method: \"POST\", headers: { \"content-type\": \"application/transit+json\" }, body: \"[\\\"^ \\\",\\\"~:user/id\\\",\\\"~u550e8400-e29b-41d4-a716-446655440000\\\",\\\"~:tags\\\",[\\\"~#set\\\",[\\\"a\\\",\\\"b\\\"]]]\" });\nwindow.later = () => fetch(\"/api/later\");\nwindow.spa = () => history.pushState({}, \"\", \"/spa-route\");\n// Requests in flight while the page changes route: one still waiting for its response, one downloading.\nwindow.spaThenSlow = () => {\n  history.pushState({}, \"\", \"/spa-route-2\");\n  return fetch(\"/api/slow\", { method: \"POST\", headers: { \"content-type\": \"application/transit+json\" }, body: '[\"^ \",\"~:query\",\"~:user\"]' }).then((r) => r.text());\n};\nwindow.dripThenSpa = async () => {\n  const body = fetch(\"/api/drip\").then((r) => r.text());\n  await new Promise((resolve) => setTimeout(resolve, 300));\n  history.pushState({}, \"\", \"/spa-route-3\");\n  return body;\n};\n</script>\n</html>"
+              },
+              "redirectURL": "",
+              "headersSize": 156,
+              "bodySize": 1305
+            },
+            "cache": {},
+            "timings": {
+              "blocked": 0,
+              "dns": 0,
+              "connect": 0,
+              "ssl": 0,
+              "send": 0,
+              "wait": 0,
+              "receive": 0
+            },
+            "time": 0,
+            "_securityState": "insecure",
+            "_priority": "Highest",
+            "serverIPAddress": "127.0.0.1",
+            "connection": "62839",
+            "pageref": "page_14"
+          },
+          {
+            "startedDateTime": "2027-01-02T15:52:07.127+01:00",
+            "request": {
+              "bodySize": 0,
+              "method": "GET",
+              "url": "http://127.0.0.1:8000/api/transit-as-json",
+              "httpVersion": "HTTP/1.1",
+              "headers": [
+                {
+                  "name": "Host",
+                  "value": "127.0.0.1:8000"
+                },
+                {
+                  "name": "User-Agent",
+                  "value": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:162.0) Gecko/20100101 Firefox/162.0"
+                },
+                {
+                  "name": "Accept",
+                  "value": "*/*"
+                },
+                {
+                  "name": "Accept-Language",
+                  "value": "en-US,en;q=0.9"
+                },
+                {
+                  "name": "Accept-Encoding",
+                  "value": "gzip, deflate, br, zstd"
+                },
+                {
+                  "name": "Connection",
+                  "value": "keep-alive"
+                },
+                {
+                  "name": "Referer",
+                  "value": "http://127.0.0.1:8000/"
+                },
+                {
+                  "name": "Sec-Fetch-Dest",
+                  "value": "empty"
+                },
+                {
+                  "name": "Sec-Fetch-Mode",
+                  "value": "cors"
+                },
+                {
+                  "name": "Sec-Fetch-Site",
+                  "value": "same-origin"
+                }
+              ],
+              "cookies": [],
+              "queryString": [],
+              "headersSize": 378
+            },
+            "response": {
+              "status": 200,
+              "statusText": "OK",
+              "httpVersion": "HTTP/1.1",
+              "headers": [
+                {
+                  "name": "content-type",
+                  "value": "application/json"
+                },
+                {
+                  "name": "Date",
+                  "value": "Sat, 02 Jan 2027 14:52:07 GMT"
+                },
+                {
+                  "name": "Connection",
+                  "value": "keep-alive"
+                },
+                {
+                  "name": "Keep-Alive",
+                  "value": "timeout=5"
+                },
+                {
+                  "name": "Transfer-Encoding",
+                  "value": "chunked"
+                }
+              ],
+              "cookies": [],
+              "content": {
+                "mimeType": "application/json",
+                "size": 88,
+                "text": "[\"^ \",\"~:user/id\",\"~u550e8400-e29b-41d4-a716-446655440000\",\"~:tags\",[\"~#set\",[\"a\",\"b\"]]]"
+              },
+              "redirectURL": "",
+              "headersSize": 163,
+              "bodySize": 251
+            },
+            "cache": {},
+            "timings": {
+              "blocked": 0,
+              "dns": 0,
+              "connect": 1,
+              "ssl": 0,
+              "send": 0,
+              "wait": 0,
+              "receive": 0
+            },
+            "time": 1,
+            "_securityState": "insecure",
+            "_priority": "Normal",
+            "serverIPAddress": "127.0.0.1",
+            "connection": "62839",
+            "pageref": "page_14"
+          },
+          {
+            "startedDateTime": "2027-01-02T15:52:07.127+01:00",
+            "request": {
+              "bodySize": 0,
+              "method": "GET",
+              "url": "http://127.0.0.1:8000/api/transit",
+              "httpVersion": "HTTP/1.1",
+              "headers": [
+                {
+                  "name": "Host",
+                  "value": "127.0.0.1:8000"
+                },
+                {
+                  "name": "User-Agent",
+                  "value": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:162.0) Gecko/20100101 Firefox/162.0"
+                },
+                {
+                  "name": "Accept",
+                  "value": "*/*"
+                },
+                {
+                  "name": "Accept-Language",
+                  "value": "en-US,en;q=0.9"
+                },
+                {
+                  "name": "Accept-Encoding",
+                  "value": "gzip, deflate, br, zstd"
+                },
+                {
+                  "name": "Referer",
+                  "value": "http://127.0.0.1:8000/"
+                },
+                {
+                  "name": "Connection",
+                  "value": "keep-alive"
+                },
+                {
+                  "name": "Sec-Fetch-Dest",
+                  "value": "empty"
+                },
+                {
+                  "name": "Sec-Fetch-Mode",
+                  "value": "cors"
+                },
+                {
+                  "name": "Sec-Fetch-Site",
+                  "value": "same-origin"
+                }
+              ],
+              "cookies": [],
+              "queryString": [],
+              "headersSize": 370
+            },
+            "response": {
+              "status": 200,
+              "statusText": "OK",
+              "httpVersion": "HTTP/1.1",
+              "headers": [
+                {
+                  "name": "content-type",
+                  "value": "application/transit+json"
+                },
+                {
+                  "name": "Date",
+                  "value": "Sat, 02 Jan 2027 14:52:07 GMT"
+                },
+                {
+                  "name": "Connection",
+                  "value": "keep-alive"
+                },
+                {
+                  "name": "Keep-Alive",
+                  "value": "timeout=5"
+                },
+                {
+                  "name": "Transfer-Encoding",
+                  "value": "chunked"
+                }
+              ],
+              "cookies": [],
+              "content": {
+                "mimeType": "application/transit+json",
+                "size": 88,
+                "text": "[\"^ \",\"~:user/id\",\"~u550e8400-e29b-41d4-a716-446655440000\",\"~:tags\",[\"~#set\",[\"a\",\"b\"]]]"
+              },
+              "redirectURL": "",
+              "headersSize": 171,
+              "bodySize": 259
+            },
+            "cache": {},
+            "timings": {
+              "blocked": 0,
+              "dns": 0,
+              "connect": 0,
+              "ssl": 0,
+              "send": 0,
+              "wait": 0,
+              "receive": 0
+            },
+            "time": 0,
+            "_securityState": "insecure",
+            "_priority": "Normal",
+            "serverIPAddress": "127.0.0.1",
+            "connection": "62839",
+            "pageref": "page_14"
+          },
+          {
+            "startedDateTime": "2027-01-02T15:52:07.128+01:00",
+            "request": {
+              "bodySize": 0,
+              "method": "GET",
+              "url": "http://127.0.0.1:8000/api/plain",
+              "httpVersion": "HTTP/1.1",
+              "headers": [
+                {
+                  "name": "Host",
+                  "value": "127.0.0.1:8000"
+                },
+                {
+                  "name": "User-Agent",
+                  "value": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:162.0) Gecko/20100101 Firefox/162.0"
+                },
+                {
+                  "name": "Accept",
+                  "value": "*/*"
+                },
+                {
+                  "name": "Accept-Language",
+                  "value": "en-US,en;q=0.9"
+                },
+                {
+                  "name": "Accept-Encoding",
+                  "value": "gzip, deflate, br, zstd"
+                },
+                {
+                  "name": "Referer",
+                  "value": "http://127.0.0.1:8000/"
+                },
+                {
+                  "name": "Connection",
+                  "value": "keep-alive"
+                },
+                {
+                  "name": "Sec-Fetch-Dest",
+                  "value": "empty"
+                },
+                {
+                  "name": "Sec-Fetch-Mode",
+                  "value": "cors"
+                },
+                {
+                  "name": "Sec-Fetch-Site",
+                  "value": "same-origin"
+                }
+              ],
+              "cookies": [],
+              "queryString": [],
+              "headersSize": 368
+            },
+            "response": {
+              "status": 200,
+              "statusText": "OK",
+              "httpVersion": "HTTP/1.1",
+              "headers": [
+                {
+                  "name": "content-type",
+                  "value": "application/json"
+                },
+                {
+                  "name": "Date",
+                  "value": "Sat, 02 Jan 2027 14:52:07 GMT"
+                },
+                {
+                  "name": "Connection",
+                  "value": "keep-alive"
+                },
+                {
+                  "name": "Keep-Alive",
+                  "value": "timeout=5"
+                },
+                {
+                  "name": "Transfer-Encoding",
+                  "value": "chunked"
+                }
+              ],
+              "cookies": [],
+              "content": {
+                "mimeType": "application/json",
+                "size": 14,
+                "text": "{\"plain\":true}"
+              },
+              "redirectURL": "",
+              "headersSize": 163,
+              "bodySize": 177
+            },
+            "cache": {},
+            "timings": {
+              "blocked": 0,
+              "dns": 0,
+              "connect": 1,
+              "ssl": 0,
+              "send": 0,
+              "wait": 0,
+              "receive": 0
+            },
+            "time": 1,
+            "_securityState": "insecure",
+            "_priority": "Normal",
+            "serverIPAddress": "127.0.0.1",
+            "connection": "62839",
+            "pageref": "page_14"
+          },
+          {
+            "startedDateTime": "2027-01-02T15:52:07.128+01:00",
+            "request": {
+              "bodySize": 88,
+              "method": "POST",
+              "url": "http://127.0.0.1:8000/api/echo",
+              "httpVersion": "HTTP/1.1",
+              "headers": [
+                {
+                  "name": "Host",
+                  "value": "127.0.0.1:8000"
+                },
+                {
+                  "name": "User-Agent",
+                  "value": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:162.0) Gecko/20100101 Firefox/162.0"
+                },
+                {
+                  "name": "Accept",
+                  "value": "*/*"
+                },
+                {
+                  "name": "Accept-Language",
+                  "value": "en-US,en;q=0.9"
+                },
+                {
+                  "name": "Accept-Encoding",
+                  "value": "gzip, deflate, br, zstd"
+                },
+                {
+                  "name": "Referer",
+                  "value": "http://127.0.0.1:8000/"
+                },
+                {
+                  "name": "content-type",
+                  "value": "application/transit+json"
+                },
+                {
+                  "name": "Content-Length",
+                  "value": "88"
+                },
+                {
+                  "name": "Origin",
+                  "value": "http://127.0.0.1:8000"
+                },
+                {
+                  "name": "Connection",
+                  "value": "keep-alive"
+                },
+                {
+                  "name": "Sec-Fetch-Dest",
+                  "value": "empty"
+                },
+                {
+                  "name": "Sec-Fetch-Mode",
+                  "value": "cors"
+                },
+                {
+                  "name": "Sec-Fetch-Site",
+                  "value": "same-origin"
+                }
+              ],
+              "cookies": [],
+              "queryString": [],
+              "headersSize": 460,
+              "postData": {
+                "mimeType": "application/transit+json",
+                "params": [],
+                "text": "[\"^ \",\"~:user/id\",\"~u550e8400-e29b-41d4-a716-446655440000\",\"~:tags\",[\"~#set\",[\"a\",\"b\"]]]"
+              }
+            },
+            "response": {
+              "status": 200,
+              "statusText": "OK",
+              "httpVersion": "HTTP/1.1",
+              "headers": [
+                {
+                  "name": "content-type",
+                  "value": "application/transit+json"
+                },
+                {
+                  "name": "Date",
+                  "value": "Sat, 02 Jan 2027 14:52:07 GMT"
+                },
+                {
+                  "name": "Connection",
+                  "value": "keep-alive"
+                },
+                {
+                  "name": "Keep-Alive",
+                  "value": "timeout=5"
+                },
+                {
+                  "name": "Transfer-Encoding",
+                  "value": "chunked"
+                }
+              ],
+              "cookies": [],
+              "content": {
+                "mimeType": "application/transit+json",
+                "size": 88,
+                "text": "[\"^ \",\"~:user/id\",\"~u550e8400-e29b-41d4-a716-446655440000\",\"~:tags\",[\"~#set\",[\"a\",\"b\"]]]"
+              },
+              "redirectURL": "",
+              "headersSize": 171,
+              "bodySize": 259
+            },
+            "cache": {},
+            "timings": {
+              "blocked": 0,
+              "dns": 0,
+              "connect": 1,
+              "ssl": 0,
+              "send": 0,
+              "wait": 0,
+              "receive": 0
+            },
+            "time": 1,
+            "_securityState": "insecure",
+            "_priority": "Normal",
+            "serverIPAddress": "127.0.0.1",
+            "connection": "62839",
+            "pageref": "page_14"
+          },
+          {
+            "startedDateTime": "2027-01-02T15:52:07.129+01:00",
+            "request": {
+              "bodySize": 0,
+              "method": "GET",
+              "url": "http://127.0.0.1:8000/img.png",
+              "httpVersion": "HTTP/1.1",
+              "headers": [
+                {
+                  "name": "Host",
+                  "value": "127.0.0.1:8000"
+                },
+                {
+                  "name": "User-Agent",
+                  "value": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:162.0) Gecko/20100101 Firefox/162.0"
+                },
+                {
+                  "name": "Accept",
+                  "value": "image/avif,image/jxl,image/webp,image/png,image/svg+xml,image/*;q=0.8,*/*;q=0.5"
+                },
+                {
+                  "name": "Accept-Language",
+                  "value": "en-US,en;q=0.9"
+                },
+                {
+                  "name": "Accept-Encoding",
+                  "value": "gzip, deflate, br, zstd"
+                },
+                {
+                  "name": "Connection",
+                  "value": "keep-alive"
+                },
+                {
+                  "name": "Referer",
+                  "value": "http://127.0.0.1:8000/"
+                },
+                {
+                  "name": "Sec-Fetch-Dest",
+                  "value": "image"
+                },
+                {
+                  "name": "Sec-Fetch-Mode",
+                  "value": "no-cors"
+                },
+                {
+                  "name": "Sec-Fetch-Site",
+                  "value": "same-origin"
+                },
+                {
+                  "name": "Priority",
+                  "value": "u=4, i"
+                }
+              ],
+              "cookies": [],
+              "queryString": [],
+              "headersSize": 463
+            },
+            "response": {
+              "status": 404,
+              "statusText": "Not Found",
+              "httpVersion": "HTTP/1.1",
+              "headers": [
+                {
+                  "name": "Date",
+                  "value": "Sat, 02 Jan 2027 14:52:07 GMT"
+                },
+                {
+                  "name": "Connection",
+                  "value": "keep-alive"
+                },
+                {
+                  "name": "Keep-Alive",
+                  "value": "timeout=5"
+                },
+                {
+                  "name": "Transfer-Encoding",
+                  "value": "chunked"
+                }
+              ],
+              "cookies": [],
+              "content": {
+                "mimeType": "text/plain",
+                "size": 0,
+                "text": ""
+              },
+              "redirectURL": "",
+              "headersSize": 138,
+              "bodySize": 138
+            },
+            "cache": {},
+            "timings": {
+              "blocked": 0,
+              "dns": 0,
+              "connect": 1,
+              "ssl": 0,
+              "send": 0,
+              "wait": 0,
+              "receive": 0
+            },
+            "time": 1,
+            "_securityState": "insecure",
+            "_priority": "Low",
+            "serverIPAddress": "127.0.0.1",
+            "connection": "62839",
+            "pageref": "page_14"
+          },
+          {
+            "startedDateTime": "2027-01-02T15:52:07.136+01:00",
+            "request": {
+              "bodySize": 0,
+              "method": "GET",
+              "url": "http://127.0.0.1:8000/favicon.ico",
+              "httpVersion": "HTTP/1.1",
+              "headers": [
+                {
+                  "name": "Host",
+                  "value": "127.0.0.1:8000"
+                },
+                {
+                  "name": "User-Agent",
+                  "value": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:162.0) Gecko/20100101 Firefox/162.0"
+                },
+                {
+                  "name": "Accept",
+                  "value": "image/avif,image/jxl,image/webp,image/png,image/svg+xml,image/*;q=0.8,*/*;q=0.5"
+                },
+                {
+                  "name": "Accept-Language",
+                  "value": "en-US,en;q=0.9"
+                },
+                {
+                  "name": "Accept-Encoding",
+                  "value": "gzip, deflate, br, zstd"
+                },
+                {
+                  "name": "Connection",
+                  "value": "keep-alive"
+                },
+                {
+                  "name": "Referer",
+                  "value": "http://127.0.0.1:8000/"
+                },
+                {
+                  "name": "Sec-Fetch-Dest",
+                  "value": "image"
+                },
+                {
+                  "name": "Sec-Fetch-Mode",
+                  "value": "no-cors"
+                },
+                {
+                  "name": "Sec-Fetch-Site",
+                  "value": "same-origin"
+                },
+                {
+                  "name": "Priority",
+                  "value": "u=6"
+                }
+              ],
+              "cookies": [],
+              "queryString": [],
+              "headersSize": 464
+            },
+            "response": {
+              "status": 404,
+              "statusText": "Not Found",
+              "httpVersion": "HTTP/1.1",
+              "headers": [
+                {
+                  "name": "Date",
+                  "value": "Sat, 02 Jan 2027 14:52:07 GMT"
+                },
+                {
+                  "name": "Connection",
+                  "value": "keep-alive"
+                },
+                {
+                  "name": "Keep-Alive",
+                  "value": "timeout=5"
+                },
+                {
+                  "name": "Transfer-Encoding",
+                  "value": "chunked"
+                }
+              ],
+              "cookies": [],
+              "content": {
+                "mimeType": "text/plain",
+                "size": 0,
+                "text": ""
+              },
+              "redirectURL": "",
+              "headersSize": 138,
+              "bodySize": 138
+            },
+            "cache": {},
+            "timings": {
+              "blocked": 0,
+              "dns": 0,
+              "connect": 0,
+              "ssl": 0,
+              "send": 0,
+              "wait": 0,
+              "receive": 0
+            },
+            "time": 0,
+            "_securityState": "insecure",
+            "_priority": "Normal",
+            "serverIPAddress": "127.0.0.1",
+            "connection": "62839",
+            "pageref": "page_14"
+          },
+          {
+            "startedDateTime": "2027-01-02T15:52:07.358+01:00",
+            "request": {
+              "bodySize": 25,
+              "method": "POST",
+              "url": "http://127.0.0.1:8000/api/slow",
+              "httpVersion": "",
+              "headers": [
+                {
+                  "name": "Host",
+                  "value": "127.0.0.1:8000"
+                },
+                {
+                  "name": "User-Agent",
+                  "value": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:162.0) Gecko/20100101 Firefox/162.0"
+                },
+                {
+                  "name": "Accept",
+                  "value": "*/*"
+                },
+                {
+                  "name": "Accept-Language",
+                  "value": "en-US,en;q=0.9"
+                },
+                {
+                  "name": "Accept-Encoding",
+                  "value": "gzip, deflate, br, zstd"
+                },
+                {
+                  "name": "Referer",
+                  "value": "http://127.0.0.1:8000/"
+                },
+                {
+                  "name": "content-type",
+                  "value": "application/transit+json"
+                },
+                {
+                  "name": "Content-Length",
+                  "value": "25"
+                },
+                {
+                  "name": "Origin",
+                  "value": "http://127.0.0.1:8000"
+                },
+                {
+                  "name": "Connection",
+                  "value": "keep-alive"
+                },
+                {
+                  "name": "Sec-Fetch-Dest",
+                  "value": "empty"
+                },
+                {
+                  "name": "Sec-Fetch-Mode",
+                  "value": "cors"
+                },
+                {
+                  "name": "Sec-Fetch-Site",
+                  "value": "same-origin"
+                }
+              ],
+              "cookies": [],
+              "queryString": [],
+              "headersSize": 460,
+              "postData": {
+                "mimeType": "application/transit+json",
+                "params": [],
+                "text": "[\"^ \",\"~:query\",\"~:user\"]"
+              }
+            },
+            "response": {
+              "status": 0,
+              "statusText": "",
+              "httpVersion": "",
+              "headers": [],
+              "cookies": [],
+              "content": {
+                "text": ""
+              },
+              "redirectURL": "",
+              "headersSize": 0,
+              "bodySize": -1
+            },
+            "cache": {},
+            "timings": {},
+            "time": 0,
+            "_priority": "Normal",
+            "pageref": "page_14"
+          },
+          {
+            "startedDateTime": "2027-01-02T15:52:07.358+01:00",
+            "request": {
+              "bodySize": 0,
+              "method": "GET",
+              "url": "http://127.0.0.1:8000/api/drip",
+              "httpVersion": "HTTP/1.1",
+              "headers": [
+                {
+                  "name": "Host",
+                  "value": "127.0.0.1:8000"
+                },
+                {
+                  "name": "User-Agent",
+                  "value": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:162.0) Gecko/20100101 Firefox/162.0"
+                },
+                {
+                  "name": "Accept",
+                  "value": "*/*"
+                },
+                {
+                  "name": "Accept-Language",
+                  "value": "en-US,en;q=0.9"
+                },
+                {
+                  "name": "Accept-Encoding",
+                  "value": "gzip, deflate, br, zstd"
+                },
+                {
+                  "name": "Referer",
+                  "value": "http://127.0.0.1:8000/"
+                },
+                {
+                  "name": "Connection",
+                  "value": "keep-alive"
+                },
+                {
+                  "name": "Sec-Fetch-Dest",
+                  "value": "empty"
+                },
+                {
+                  "name": "Sec-Fetch-Mode",
+                  "value": "cors"
+                },
+                {
+                  "name": "Sec-Fetch-Site",
+                  "value": "same-origin"
+                }
+              ],
+              "cookies": [],
+              "queryString": [],
+              "headersSize": 367
+            },
+            "response": {
+              "status": 200,
+              "statusText": "OK",
+              "httpVersion": "HTTP/1.1",
+              "headers": [
+                {
+                  "name": "content-type",
+                  "value": "application/transit+json"
+                },
+                {
+                  "name": "Date",
+                  "value": "Sat, 02 Jan 2027 14:52:07 GMT"
+                },
+                {
+                  "name": "Connection",
+                  "value": "keep-alive"
+                },
+                {
+                  "name": "Keep-Alive",
+                  "value": "timeout=5"
+                },
+                {
+                  "name": "Transfer-Encoding",
+                  "value": "chunked"
+                }
+              ],
+              "cookies": [],
+              "content": {
+                "mimeType": "application/transit+json",
+                "size": 20,
+                "text": "[\"^ \",\"~:user/id\",\"~"
+              },
+              "redirectURL": "",
+              "headersSize": 171,
+              "bodySize": 191
+            },
+            "cache": {},
+            "timings": {},
+            "time": 0,
+            "_securityState": "insecure",
+            "_priority": "Normal",
+            "serverIPAddress": "127.0.0.1",
+            "connection": "62839",
+            "pageref": "page_14"
+          }
+        ]
+      }
+    },
+    {
+      "type": "finished",
+      "entry": {
+        "startedDateTime": "2027-01-02T15:52:07.358+01:00",
+        "request": {
+          "bodySize": 0,
+          "method": "GET",
+          "url": "http://127.0.0.1:8000/api/drip",
+          "httpVersion": "HTTP/1.1",
+          "headers": [
+            {
+              "name": "Host",
+              "value": "127.0.0.1:8000"
+            },
+            {
+              "name": "User-Agent",
+              "value": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:162.0) Gecko/20100101 Firefox/162.0"
+            },
+            {
+              "name": "Accept",
+              "value": "*/*"
+            },
+            {
+              "name": "Accept-Language",
+              "value": "en-US,en;q=0.9"
+            },
+            {
+              "name": "Accept-Encoding",
+              "value": "gzip, deflate, br, zstd"
+            },
+            {
+              "name": "Referer",
+              "value": "http://127.0.0.1:8000/"
+            },
+            {
+              "name": "Connection",
+              "value": "keep-alive"
+            },
+            {
+              "name": "Sec-Fetch-Dest",
+              "value": "empty"
+            },
+            {
+              "name": "Sec-Fetch-Mode",
+              "value": "cors"
+            },
+            {
+              "name": "Sec-Fetch-Site",
+              "value": "same-origin"
+            }
+          ],
+          "cookies": [],
+          "queryString": [],
+          "headersSize": 367
+        },
+        "response": {
+          "status": 200,
+          "statusText": "OK",
+          "httpVersion": "HTTP/1.1",
+          "headers": [
+            {
+              "name": "content-type",
+              "value": "application/transit+json"
+            },
+            {
+              "name": "Date",
+              "value": "Sat, 02 Jan 2027 14:52:07 GMT"
+            },
+            {
+              "name": "Connection",
+              "value": "keep-alive"
+            },
+            {
+              "name": "Keep-Alive",
+              "value": "timeout=5"
+            },
+            {
+              "name": "Transfer-Encoding",
+              "value": "chunked"
+            }
+          ],
+          "cookies": [],
+          "content": {
+            "mimeType": "application/transit+json",
+            "size": 88,
+            "comment": "Response bodies are not included."
+          },
+          "redirectURL": "",
+          "headersSize": 171,
+          "bodySize": 259
+        },
+        "cache": {},
+        "timings": {
+          "blocked": 0,
+          "dns": 0,
+          "connect": 0,
+          "ssl": 0,
+          "send": 0,
+          "wait": 0,
+          "receive": 1003
+        },
+        "time": 1003,
+        "_securityState": "insecure",
+        "_priority": "Normal",
+        "serverIPAddress": "127.0.0.1",
+        "connection": "62839"
+      },
+      "hasGetContent": true,
+      "content": [
+        "[\"^ \",\"~:user/id\",\"~u550e8400-e29b-41d4-a716-446655440000\",\"~:tags\",[\"~#set\",[\"a\",\"b\"]]]",
+        "application/transit+json"
+      ]
+    },
+    {
+      "type": "finished",
+      "entry": {
+        "startedDateTime": "2027-01-02T15:52:07.358+01:00",
+        "request": {
+          "bodySize": 25,
+          "method": "POST",
+          "url": "http://127.0.0.1:8000/api/slow",
+          "httpVersion": "HTTP/1.1",
+          "headers": [
+            {
+              "name": "Host",
+              "value": "127.0.0.1:8000"
+            },
+            {
+              "name": "User-Agent",
+              "value": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:162.0) Gecko/20100101 Firefox/162.0"
+            },
+            {
+              "name": "Accept",
+              "value": "*/*"
+            },
+            {
+              "name": "Accept-Language",
+              "value": "en-US,en;q=0.9"
+            },
+            {
+              "name": "Accept-Encoding",
+              "value": "gzip, deflate, br, zstd"
+            },
+            {
+              "name": "Referer",
+              "value": "http://127.0.0.1:8000/"
+            },
+            {
+              "name": "content-type",
+              "value": "application/transit+json"
+            },
+            {
+              "name": "Content-Length",
+              "value": "25"
+            },
+            {
+              "name": "Origin",
+              "value": "http://127.0.0.1:8000"
+            },
+            {
+              "name": "Connection",
+              "value": "keep-alive"
+            },
+            {
+              "name": "Sec-Fetch-Dest",
+              "value": "empty"
+            },
+            {
+              "name": "Sec-Fetch-Mode",
+              "value": "cors"
+            },
+            {
+              "name": "Sec-Fetch-Site",
+              "value": "same-origin"
+            }
+          ],
+          "cookies": [],
+          "queryString": [],
+          "headersSize": 460,
+          "postData": {
+            "mimeType": "application/transit+json",
+            "params": [],
+            "text": "[\"^ \",\"~:query\",\"~:user\"]"
+          }
+        },
+        "response": {
+          "status": 200,
+          "statusText": "OK",
+          "httpVersion": "HTTP/1.1",
+          "headers": [
+            {
+              "name": "content-type",
+              "value": "application/transit+json"
+            },
+            {
+              "name": "Date",
+              "value": "Sat, 02 Jan 2027 14:52:08 GMT"
+            },
+            {
+              "name": "Connection",
+              "value": "keep-alive"
+            },
+            {
+              "name": "Keep-Alive",
+              "value": "timeout=5"
+            },
+            {
+              "name": "Transfer-Encoding",
+              "value": "chunked"
+            }
+          ],
+          "cookies": [],
+          "content": {
+            "mimeType": "application/transit+json",
+            "size": 88,
+            "comment": "Response bodies are not included."
+          },
+          "redirectURL": "",
+          "headersSize": 171,
+          "bodySize": 259
+        },
+        "cache": {},
+        "timings": {
+          "blocked": 0,
+          "dns": 0,
+          "connect": 0,
+          "ssl": 0,
+          "send": 0,
+          "wait": 1003,
+          "receive": 0
+        },
+        "time": 1003,
+        "_securityState": "insecure",
+        "_priority": "Normal",
+        "serverIPAddress": "127.0.0.1",
+        "connection": "62839"
+      },
+      "hasGetContent": true,
+      "content": [
+        "[\"^ \",\"~:user/id\",\"~u550e8400-e29b-41d4-a716-446655440000\",\"~:tags\",[\"~#set\",[\"a\",\"b\"]]]",
+        "application/transit+json"
+      ]
+    }
+  ]
+}
